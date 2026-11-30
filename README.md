@@ -249,17 +249,25 @@ whenever a release-worthy batch of changes lands.
     signed with a different key as a different app — anyone who already installed a
     build signed with key A cannot install an "update" signed with key B; they'd have to
     uninstall first. **Always reuse the same keystore** across rebuilds.
-  - The debug keystore in use lives at `~/.android/debug.keystore` (standard Android
-    debug convention: alias `androiddebugkey`, store/key password `android` — this
-    password is a public, well-known convention for every Android debug keystore, not a
-    secret; the actual private key material inside the file is what must stay
-    consistent). A backup copy lives at `/opt/shopkeeper/secrets/android-debug.keystore`
-    on the production host (root-only permissions, **outside** `docker/downloads/` so
-    it's never served publicly) — restore it to `~/.android/debug.keystore` on whatever
-    machine builds next if it's missing locally, rather than letting a tool
-    auto-generate a fresh one.
-  - Sign with `apksigner` (ships with SDK build-tools):
-    `apksigner sign --ks ~/.android/debug.keystore --ks-pass pass:android --key-pass pass:android --ks-key-alias androiddebugkey <path-to-apk>`.
+  - **Sign with the real release keystore**, kept in a sibling `android-signing/`
+    directory next to wherever this repo is checked out (deliberately outside anything
+    git ever sees, never committed): `shopkeeper-release.keystore`, alias `shopkeeper`,
+    with its password in plaintext in `keystore-password.txt` right next to it. That
+    plaintext-password-beside-the-keystore arrangement is a known, accepted-for-now risk
+    (both files are root-filesystem-only on whatever machine builds from, never
+    committed, never served publicly), not a recommended pattern — moving the password
+    into a real secrets manager is worth doing before this process scales past one
+    person's machine.
+    - Every build through 2026-11-30 was actually signed with the **debug** keystore
+      instead (`~/.android/debug.keystore`, alias `androiddebugkey`) - a real release
+      key existed unused the whole time. Switched over once confirmed zero real installs
+      existed yet, since switching later (after real users have the debug-signed APK)
+      would force every one of them to uninstall and reinstall to ever get an update
+      again. **Never switch back** - from this point on, the release keystore is the
+      one and only signing identity for this app.
+  - Sign with `apksigner` (ships with SDK build-tools). Pass the password via `file:`,
+    not `pass:`, so it never ends up in shell history:
+    `apksigner sign --ks <path-to-android-signing>/shopkeeper-release.keystore --ks-pass file:<path-to-android-signing>/keystore-password.txt --ks-key-alias shopkeeper <path-to-apk>`.
   - Rename the signed output to `ShopKeeper.apk` and `scp` into the same
     `docker/downloads/` directory.
 - Verify any upload with a direct `curl -o /dev/null -w '%{http_code} size=%{size_download}'`
