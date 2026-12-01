@@ -43,11 +43,15 @@ const allNavItems: NavItem[] = [
 // AI Advisor stays - no Anthropic key is ever configured in this edition, but AdvisorPage
 // already degrades to a deterministic, template-based "quick questions" advisor with no AI
 // dependency at all (see UnavailableAdvisorConversationClient) - that's not "real AI", so it's
-// still useful, reused data-driven calculator-style guidance. Employees is the one dropped: no
-// multi-user accounts means the invite/join-code flow is simply unreachable. Filtered here,
+// still useful, reused data-driven calculator-style guidance. Employees is dropped: no
+// multi-user accounts means the invite/join-code flow is simply unreachable. Branches is
+// dropped too: this edition is explicitly single-shop/single-branch (CompleteLocalSetupCommand
+// creates exactly one "Main" branch and never offers to add more) - showing a Branches page
+// that lets someone try to add a second one is actively misleading, not just unused, since the
+// backend now rejects it anyway (see RequireSingleBranchForOfflineEdition). Filtered here,
 // once, so Sidebar/MobileBottomNav (which just render whatever this exports) need zero
 // edition-awareness of their own.
-const offlineExcludedPaths = new Set(['/app/employees'])
+const offlineExcludedPaths = new Set(['/app/employees', '/app/branches'])
 
 export const navItems: NavItem[] =
   import.meta.env.VITE_EDITION === 'offline'
