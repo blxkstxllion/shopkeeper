@@ -37,12 +37,22 @@ export const tourSteps: TourStep[] = [
     title: 'Reports',
     body: 'Dig into profit, expenses, and inventory trends whenever you need to.',
   },
-  {
-    id: 'ai',
-    target: '[data-tour="nav-ai"]',
-    title: 'AI Advisor',
-    body: 'Ask questions about your business in plain language and get real, grounded answers.',
-  },
+  // The Offline Edition shows SmartCalculatorPage at this same nav spot, not AdvisorPage (see
+  // OfflineAppRouter) - "ask in plain language" would be actively wrong there, it's buttons and
+  // number inputs, not a chat box.
+  import.meta.env.VITE_EDITION === 'offline'
+    ? {
+        id: 'ai',
+        target: '[data-tour="nav-ai"]',
+        title: 'Business calculator',
+        body: 'Instant answers about your business, plus calculators for pricing, tax, and quick math.',
+      }
+    : {
+        id: 'ai',
+        target: '[data-tour="nav-ai"]',
+        title: 'AI Advisor',
+        body: 'Ask questions about your business in plain language and get real, grounded answers.',
+      },
   {
     id: 'done',
     target: null,
