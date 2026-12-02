@@ -54,6 +54,8 @@ public class NotificationDispatcher(IAppDbContext db)
     {
         "JoinRequestSubmitted" => preference.NotifyOnJoinRequest,
         "LowStock" => preference.NotifyOnLowStock,
+        "DailyRestockReminder" => preference.NotifyOnDailyReminder,
+        "PersonalReminder" => preference.NotifyOnPersonalReminder,
         _ => true,
     };
 }

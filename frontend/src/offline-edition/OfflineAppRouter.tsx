@@ -11,7 +11,7 @@ import { SuppliersPage } from '@/features/suppliers/SuppliersPage'
 import { CustomersPage } from '@/features/customers/CustomersPage'
 import { EmployeesPage } from '@/features/employees/EmployeesPage'
 import { AuditLogsPage } from '@/features/audit-logs/AuditLogsPage'
-import { AdvisorPage } from '@/features/advisor/AdvisorPage'
+import { SmartCalculatorPage } from './SmartCalculatorPage'
 import { SettingsPage } from '@/features/settings/SettingsPage'
 import { AboutPage } from '@/features/about/AboutPage'
 import { OfflineSyncProvider } from '@/offline/OfflineSyncContext'
@@ -21,15 +21,18 @@ import { OfflineAuthBridge } from './OfflineAuthBridge'
 import { SplashScreen } from './SplashScreen'
 import { SetupWizardPage } from './SetupWizardPage'
 import { PinLockScreen } from './PinLockScreen'
+import { ReminderToastWatcher } from './ReminderToastWatcher'
 
 /**
  * No login, no JWT, no /register|/forgot-password|/reset-password|/accept-invite|/join|
- * /verify-email|/select-business|/onboarding. AI Advisor DOES stay, same route as the SaaS
- * build - no Anthropic key is ever configured here, but AdvisorPage already degrades to a
- * deterministic, template-based "quick questions" advisor with zero AI dependency (see
- * UnavailableAdvisorConversationClient) - not "real AI", still useful. Employees/Audit Logs
- * stay routable too (just dropped from nav, see config/navigation.ts) since there's nothing
- * unsafe about reaching them, just nothing useful to do there with a single owner and no team.
+ * /verify-email|/select-business|/onboarding. /app/ai renders SmartCalculatorPage here, not
+ * the SaaS build's AdvisorPage - tester feedback was that "AI Advisor" branding is misleading
+ * when no Anthropic key is ever configured in this edition. The same route/permission is kept
+ * (just a different component), and SmartCalculatorPage reuses the exact same deterministic
+ * "quick questions" data underneath, it just drops the chat-style framing and adds standalone
+ * calculators. Employees/Audit Logs/Branches stay routable too (just dropped from nav, see
+ * config/navigation.ts) since there's nothing unsafe about reaching them, just nothing useful
+ * to do there with a single owner, no team, and one branch.
  */
 export function OfflineAppRouter() {
   const { phase } = useLocalAuth()
@@ -46,6 +49,7 @@ export function OfflineAppRouter() {
           AppLayout's (reused unmodified) TopNav renders OfflineStatusIndicator, which also
           calls useOfflineSync() unconditionally. */}
       <OfflineSyncProvider>
+        <ReminderToastWatcher />
         <Routes>
           <Route path="/" element={<Navigate to="/app" replace />} />
           <Route element={<AppLayout />}>
@@ -57,7 +61,7 @@ export function OfflineAppRouter() {
               path="/app/ai"
               element={
                 <RequirePermission permission="ai_consultant:use">
-                  <AdvisorPage />
+                  <SmartCalculatorPage />
                 </RequirePermission>
               }
             />

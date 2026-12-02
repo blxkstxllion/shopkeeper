@@ -49,6 +49,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ICurrentUserSe
     public DbSet<ScheduledReport> ScheduledReports => Set<ScheduledReport>();
     public DbSet<IdempotencyKey> IdempotencyKeys => Set<IdempotencyKey>();
     public DbSet<LocalAppSettings> LocalAppSettings => Set<LocalAppSettings>();
+    public DbSet<PersonalReminder> PersonalReminders => Set<PersonalReminder>();
 
     /// <summary>
     /// Referenced as `this.TenantBusinessId` (implicitly, from inside an instance method) in the

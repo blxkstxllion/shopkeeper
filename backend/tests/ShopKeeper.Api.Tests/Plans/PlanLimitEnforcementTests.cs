@@ -5,6 +5,7 @@ using Microsoft.Extensions.Options;
 using ShopKeeper.Api.Tests.TestHelpers;
 using ShopKeeper.Application.Businesses.Commands;
 using ShopKeeper.Application.Common.Exceptions;
+using ShopKeeper.Application.Common.Interfaces;
 using ShopKeeper.Application.Common.Services;
 using ShopKeeper.Application.Employees.Commands;
 using ShopKeeper.Application.Products.Commands;
@@ -38,6 +39,35 @@ public class PlanLimitEnforcementTests : IDisposable
         Assert.Contains("branch limit", ex.Message);
 
         Assert.Equal(2, await context.Branches.CountAsync());
+    }
+
+    [Fact]
+    public async Task CreateBranch_OfflineEdition_BlockedAtOneBranchRegardlessOfPlanTier()
+    {
+        var seeded = await PosTestFixture.SeedAsync(_db, _hasher, _jwt);
+        var owner = seeded.AsOwner();
+        var context = _db.CreateContext(owner);
+
+        // Seeded at Free tier (2-branch limit) in this fixture, but the Offline Edition is
+        // actually seeded at EnterpriseAi (see CompleteLocalSetupCommand) - either way, the
+        // offline cap of 1 must win over whatever the plan tier would otherwise allow.
+        var business = await context.Businesses.SingleAsync(b => b.Id == seeded.BusinessId);
+        business.PlanTier = PlanTier.EnterpriseAi;
+        await context.SaveChangesAsync(CancellationToken.None);
+
+        var handler = new CreateBranchCommandHandler(context, owner, new PlanLimitService(context, new TestOfflineEditionInfo()));
+
+        // Seeding already created "Main Store" - that's the 1 the offline edition is allowed.
+        var ex = await Assert.ThrowsAsync<ConflictException>(() =>
+            handler.Handle(new CreateBranchCommand("Second", "B2", null, null, null, null, null), CancellationToken.None));
+        Assert.Contains("single branch", ex.Message);
+
+        Assert.Equal(1, await context.Branches.CountAsync());
+    }
+
+    private class TestOfflineEditionInfo : IEditionInfo
+    {
+        public bool IsOfflineEdition => true;
     }
 
     [Fact]

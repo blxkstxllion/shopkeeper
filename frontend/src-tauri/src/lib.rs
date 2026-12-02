@@ -32,7 +32,12 @@ pub fn run() {
     .plugin(tauri_plugin_store::Builder::default().build());
 
   #[cfg(feature = "offline-sidecar")]
-  let builder = builder.plugin(tauri_plugin_shell::init());
+  let builder = builder
+    .plugin(tauri_plugin_shell::init())
+    // Backs frontend/src/offline-edition/reminderToasts.ts's real OS toast popup for personal/
+    // daily reminders ("pops as a notification" per tester feedback) - SaaS never registers
+    // this, it has no concept of either reminder type.
+    .plugin(tauri_plugin_notification::init());
 
   let builder = builder.setup(|app| {
       if cfg!(debug_assertions) {

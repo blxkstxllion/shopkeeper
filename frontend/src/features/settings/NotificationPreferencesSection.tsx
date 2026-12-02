@@ -92,6 +92,36 @@ export function NotificationPreferencesSection() {
           </span>
         </label>
 
+        {import.meta.env.VITE_EDITION === 'offline' && (
+          <>
+            <label className="flex items-start gap-2 text-sm text-slate-700 dark:text-slate-300">
+              <input
+                type="checkbox"
+                {...register('notifyOnDailyReminder')}
+                className="mt-0.5 h-4 w-4 rounded border-slate-300 text-primary-600 focus:ring-primary-500"
+              />
+              <span>
+                <span className="block">Daily restock reminder</span>
+                <span className="block text-xs text-slate-400">
+                  A nudge in the evening to record today's sales and restock anything low.
+                </span>
+              </span>
+            </label>
+
+            <label className="flex items-start gap-2 text-sm text-slate-700 dark:text-slate-300">
+              <input
+                type="checkbox"
+                {...register('notifyOnPersonalReminder')}
+                className="mt-0.5 h-4 w-4 rounded border-slate-300 text-primary-600 focus:ring-primary-500"
+              />
+              <span>
+                <span className="block">Personal reminders</span>
+                <span className="block text-xs text-slate-400">Reminders you set for yourself under Settings.</span>
+              </span>
+            </label>
+          </>
+        )}
+
         <div className="flex justify-end">
           <Button type="submit" isLoading={mutation.isPending}>
             Save changes

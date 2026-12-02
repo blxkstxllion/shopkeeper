@@ -8,6 +8,7 @@ import { SessionsSection } from './SessionsSection'
 import { PlanBillingSection } from './PlanBillingSection'
 import { RolesSection } from './RolesSection'
 import { NotificationPreferencesSection } from './NotificationPreferencesSection'
+import { PersonalRemindersSection } from '@/offline-edition/PersonalRemindersSection'
 
 type SectionId = 'business' | 'tax' | 'roles' | 'notifications' | 'security' | 'subscription'
 
@@ -98,7 +99,10 @@ export function SettingsPage() {
           ) : activeId === 'roles' ? (
             <RolesSection />
           ) : activeId === 'notifications' ? (
-            <NotificationPreferencesSection />
+            <div className="flex flex-col gap-4">
+              <NotificationPreferencesSection />
+              {import.meta.env.VITE_EDITION === 'offline' && <PersonalRemindersSection />}
+            </div>
           ) : null}
         </div>
       </div>
