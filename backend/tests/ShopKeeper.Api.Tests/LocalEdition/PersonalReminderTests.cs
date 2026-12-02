@@ -63,7 +63,12 @@ public class PersonalReminderTests : IDisposable
         var otherUser = new TestCurrentUserService { UserId = Guid.NewGuid(), BusinessId = seeded.BusinessId, IsOwner = true };
         context.Users.Add(new ShopKeeper.Domain.Entities.User
         {
-            Id = otherUser.UserId!.Value, Email = "other@shop.test", PasswordHash = "x", FirstName = "O", LastName = "T", IsEmailVerified = true,
+            Id = otherUser.UserId!.Value,
+            Email = "other@shop.test",
+            PasswordHash = "x",
+            FirstName = "O",
+            LastName = "T",
+            IsEmailVerified = true,
         });
         await context.SaveChangesAsync(CancellationToken.None);
         await new CreatePersonalReminderCommandHandler(context, otherUser).Handle(
