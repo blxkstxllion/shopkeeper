@@ -99,6 +99,8 @@ public class NotificationsTests : IDisposable
 
         Assert.True(preferences.NotifyOnJoinRequest);
         Assert.True(preferences.NotifyOnLowStock);
+        Assert.True(preferences.NotifyOnDailyReminder);
+        Assert.True(preferences.NotifyOnPersonalReminder);
     }
 
     [Fact]
@@ -109,7 +111,7 @@ public class NotificationsTests : IDisposable
         var context = _db.CreateContext(owner);
 
         await new UpdateNotificationPreferencesCommandHandler(context, owner).Handle(
-            new UpdateNotificationPreferencesCommand(false, true), CancellationToken.None);
+            new UpdateNotificationPreferencesCommand(false, true, true, true), CancellationToken.None);
 
         Assert.Single(await context.NotificationPreferences.ToListAsync());
         var afterFirstUpdate = await new GetNotificationPreferencesQueryHandler(context, owner).Handle(
@@ -119,7 +121,7 @@ public class NotificationsTests : IDisposable
 
         // A second update must edit the same row, not add a duplicate.
         await new UpdateNotificationPreferencesCommandHandler(context, owner).Handle(
-            new UpdateNotificationPreferencesCommand(false, false), CancellationToken.None);
+            new UpdateNotificationPreferencesCommand(false, false, true, true), CancellationToken.None);
 
         Assert.Single(await context.NotificationPreferences.ToListAsync());
         var afterSecondUpdate = await new GetNotificationPreferencesQueryHandler(context, owner).Handle(
@@ -136,7 +138,7 @@ public class NotificationsTests : IDisposable
         var context = _db.CreateContext(owner);
 
         await new UpdateNotificationPreferencesCommandHandler(context, owner).Handle(
-            new UpdateNotificationPreferencesCommand(false, true), CancellationToken.None);
+            new UpdateNotificationPreferencesCommand(false, true, true, true), CancellationToken.None);
 
         var code = await new RegenerateJoinCodeCommandHandler(context, owner).Handle(new RegenerateJoinCodeCommand(), CancellationToken.None);
         await new SubmitJoinRequestCommandHandler(context, _hasher, new NotificationDispatcher(context)).Handle(
@@ -156,7 +158,7 @@ public class NotificationsTests : IDisposable
 
         // Muting only LowStock must not affect JoinRequestSubmitted - the mute is per-type.
         await new UpdateNotificationPreferencesCommandHandler(context, owner).Handle(
-            new UpdateNotificationPreferencesCommand(true, false), CancellationToken.None);
+            new UpdateNotificationPreferencesCommand(true, false, true, true), CancellationToken.None);
 
         var product = await new CreateProductCommandHandler(context, owner, new PlanLimitService(context)).Handle(
             new CreateProductCommand("Widget", "SKU-MUTED-LOWSTOCK", null, null, null, null, 10m, 6m, 5, true, 6, seeded.BranchId),

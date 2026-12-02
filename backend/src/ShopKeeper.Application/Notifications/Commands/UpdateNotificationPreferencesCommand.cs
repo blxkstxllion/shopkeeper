@@ -6,7 +6,8 @@ using ShopKeeper.Application.Common.Extensions;
 using ShopKeeper.Application.Common.Interfaces;
 using ShopKeeper.Domain.Entities;
 
-public record UpdateNotificationPreferencesCommand(bool NotifyOnJoinRequest, bool NotifyOnLowStock) : IRequest;
+public record UpdateNotificationPreferencesCommand(
+    bool NotifyOnJoinRequest, bool NotifyOnLowStock, bool NotifyOnDailyReminder, bool NotifyOnPersonalReminder) : IRequest;
 
 public class UpdateNotificationPreferencesCommandHandler(IAppDbContext db, ICurrentUserService currentUser)
     : IRequestHandler<UpdateNotificationPreferencesCommand>
@@ -25,6 +26,8 @@ public class UpdateNotificationPreferencesCommandHandler(IAppDbContext db, ICurr
 
         preference.NotifyOnJoinRequest = request.NotifyOnJoinRequest;
         preference.NotifyOnLowStock = request.NotifyOnLowStock;
+        preference.NotifyOnDailyReminder = request.NotifyOnDailyReminder;
+        preference.NotifyOnPersonalReminder = request.NotifyOnPersonalReminder;
 
         await db.SaveChangesAsync(cancellationToken);
     }

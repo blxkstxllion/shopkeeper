@@ -21,6 +21,7 @@ import { OfflineAuthBridge } from './OfflineAuthBridge'
 import { SplashScreen } from './SplashScreen'
 import { SetupWizardPage } from './SetupWizardPage'
 import { PinLockScreen } from './PinLockScreen'
+import { ReminderToastWatcher } from './ReminderToastWatcher'
 
 /**
  * No login, no JWT, no /register|/forgot-password|/reset-password|/accept-invite|/join|
@@ -48,6 +49,7 @@ export function OfflineAppRouter() {
           AppLayout's (reused unmodified) TopNav renders OfflineStatusIndicator, which also
           calls useOfflineSync() unconditionally. */}
       <OfflineSyncProvider>
+        <ReminderToastWatcher />
         <Routes>
           <Route path="/" element={<Navigate to="/app" replace />} />
           <Route element={<AppLayout />}>

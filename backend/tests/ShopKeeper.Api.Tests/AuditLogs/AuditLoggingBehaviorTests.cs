@@ -175,6 +175,7 @@ public class AuditLoggingBehaviorTests : IDisposable
         public DbSet<ScheduledReport> ScheduledReports => inner.ScheduledReports;
         public DbSet<IdempotencyKey> IdempotencyKeys => inner.IdempotencyKeys;
         public DbSet<LocalAppSettings> LocalAppSettings => inner.LocalAppSettings;
+        public DbSet<PersonalReminder> PersonalReminders => inner.PersonalReminders;
 
         public Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
         {

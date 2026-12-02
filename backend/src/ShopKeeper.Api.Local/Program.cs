@@ -72,6 +72,12 @@ builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddSingleton<ILocalIdentityCache, LocalIdentityCache>();
 builder.Services.AddSingleton<IEditionInfo>(new OfflineEditionInfo());
 
+// Only registered here, not in AddInfrastructure like ScheduledReportRunner - daily restock/
+// personal reminders are an offline-edition-only concept (see PersonalReminder's doc comment),
+// so the SaaS process should never even instantiate this hosted service, not just never have
+// anything for it to find.
+builder.Services.AddHostedService<ShopKeeper.Infrastructure.BackgroundJobs.OfflineReminderRunner>();
+
 // The only auth scheme in this edition - see LocalAuthenticationHandler's doc comment for why
 // there's no JWT/login at all. No CORS restriction either: this process only ever binds to
 // 127.0.0.1 as a Tauri sidecar (see Phase 2 of the plan) - nothing outside the local machine can

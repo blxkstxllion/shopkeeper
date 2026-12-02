@@ -19,6 +19,27 @@ export async function unlock(pin: string): Promise<boolean> {
   return data
 }
 
+export interface PersonalReminder {
+  id: string
+  message: string
+  dueAt: string
+  triggered: boolean
+}
+
+export async function getPersonalReminders(): Promise<PersonalReminder[]> {
+  const { data } = await apiClient.get<PersonalReminder[]>('/local/reminders')
+  return data
+}
+
+export async function createPersonalReminder(message: string, dueAt: string): Promise<PersonalReminder> {
+  const { data } = await apiClient.post<PersonalReminder>('/local/reminders', { message, dueAt })
+  return data
+}
+
+export async function deletePersonalReminder(id: string): Promise<void> {
+  await apiClient.delete(`/local/reminders/${id}`)
+}
+
 // VITE_API_BASE_URL is "http://127.0.0.1:<port>/api" - /health/live is mapped at the sidecar's
 // root, not under /api (same convention ShopKeeper.Api's own Program.cs uses), so this strips
 // the suffix the same way lib/format.ts's resolveUploadUrl already does for upload URLs.
