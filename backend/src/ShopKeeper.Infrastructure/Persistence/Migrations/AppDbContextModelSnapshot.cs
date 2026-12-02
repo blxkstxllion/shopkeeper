@@ -774,11 +774,21 @@ namespace ShopKeeper.Infrastructure.Persistence.Migrations
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<bool>("NotifyOnDailyReminder")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true);
+
                     b.Property<bool>("NotifyOnJoinRequest")
                         .HasColumnType("boolean");
 
                     b.Property<bool>("NotifyOnLowStock")
                         .HasColumnType("boolean");
+
+                    b.Property<bool>("NotifyOnPersonalReminder")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true);
 
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .HasColumnType("timestamp with time zone");
@@ -1133,6 +1143,44 @@ namespace ShopKeeper.Infrastructure.Persistence.Migrations
                             Name = "Use AI Consultant",
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
                         });
+                });
+
+            modelBuilder.Entity("ShopKeeper.Domain.Entities.PersonalReminder", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("BusinessId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset>("DueAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Message")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<DateTimeOffset?>("TriggeredAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BusinessId");
+
+                    b.HasIndex("UserId", "TriggeredAt", "DueAt");
+
+                    b.ToTable("PersonalReminders", (string)null);
                 });
 
             modelBuilder.Entity("ShopKeeper.Domain.Entities.Product", b =>
@@ -2113,6 +2161,25 @@ namespace ShopKeeper.Infrastructure.Persistence.Migrations
                     b.Navigation("InvitedByUser");
 
                     b.Navigation("Role");
+                });
+
+            modelBuilder.Entity("ShopKeeper.Domain.Entities.PersonalReminder", b =>
+                {
+                    b.HasOne("ShopKeeper.Domain.Entities.Business", "Business")
+                        .WithMany()
+                        .HasForeignKey("BusinessId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("ShopKeeper.Domain.Entities.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Business");
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("ShopKeeper.Domain.Entities.Product", b =>

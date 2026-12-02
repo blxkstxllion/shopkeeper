@@ -52,7 +52,10 @@ public static class ScheduledReportScheduling
         return (from, to);
     }
 
-    private static TimeZoneInfo ResolveTimeZone(string timeZoneId)
+    /// <summary>Public so other business-local-time calculations (e.g. OfflineReminderRunner's
+    /// daily restock reminder) can resolve the same way rather than re-implementing the same
+    /// fallback-to-UTC-on-bad-data behavior.</summary>
+    public static TimeZoneInfo ResolveTimeZone(string timeZoneId)
     {
         try
         {

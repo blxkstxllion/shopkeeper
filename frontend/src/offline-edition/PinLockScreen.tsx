@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Logo } from '@/components/ui/Logo'
 import { Card } from '@/components/ui/Card'
+import { Button } from '@/components/ui/Button'
 import { DigitCodeInput } from '@/components/ui/DigitCodeInput'
 import { Alert } from '@/components/ui/Alert'
 import { ApiError } from '@/lib/api-client'
@@ -12,37 +13,29 @@ export function PinLockScreen() {
   const [error, setError] = useState<string | null>(null)
   const [isChecking, setIsChecking] = useState(false)
 
-  // Auto-submits the moment all 4 digits are entered - a PIN pad shouldn't need a separate
-  // "unlock" button press on top of typing the 4th digit.
-  useEffect(() => {
+  // Deliberately NOT auto-submitted on the 4th digit - testing surfaced that typing a PIN
+  // and having it silently submit itself (no chance to notice and fix a typo before it's
+  // checked) reads as broken, not convenient. An explicit submit (the button, or Enter) is
+  // what "entering a PIN" means to someone who isn't used to a phone lock screen's pattern.
+  async function handleSubmit() {
     if (pin.length !== 4 || isChecking) return
 
-    let cancelled = false
     setIsChecking(true)
     setError(null)
 
-    unlock(pin)
-      .then((ok) => {
-        if (cancelled) return
-        if (!ok) {
-          setError('Incorrect PIN. Try again.')
-          setPin('')
-        }
-      })
-      .catch((err) => {
-        if (cancelled) return
-        setError(err instanceof ApiError ? err.message : 'Something went wrong. Please try again.')
+    try {
+      const ok = await unlock(pin)
+      if (!ok) {
+        setError('Incorrect PIN. Try again.')
         setPin('')
-      })
-      .finally(() => {
-        if (!cancelled) setIsChecking(false)
-      })
-
-    return () => {
-      cancelled = true
+      }
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Something went wrong. Please try again.')
+      setPin('')
+    } finally {
+      setIsChecking(false)
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- re-running on isChecking would retry the same PIN mid-flight
-  }, [pin])
+  }
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-slate-50 px-4 py-12 dark:bg-slate-950">
@@ -54,10 +47,19 @@ export function PinLockScreen() {
         </div>
 
         <Card className="p-6">
-          <div className="flex flex-col items-center gap-4">
+          <form
+            className="flex flex-col items-center gap-4"
+            onSubmit={(e) => {
+              e.preventDefault()
+              void handleSubmit()
+            }}
+          >
             {error && <Alert tone="error">{error}</Alert>}
             <DigitCodeInput length={4} value={pin} onChange={setPin} error={Boolean(error)} autoFocus />
-          </div>
+            <Button type="submit" className="w-full" disabled={pin.length !== 4} isLoading={isChecking}>
+              Unlock
+            </Button>
+          </form>
         </Card>
       </div>
     </div>

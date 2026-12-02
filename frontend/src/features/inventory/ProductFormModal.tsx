@@ -16,7 +16,7 @@ import { useOfflineListQuery } from '@/offline/useOfflineQuery'
 import { cacheImageBlob } from '@/offline/imageCache'
 import { OfflineImage } from '@/components/ui/OfflineImage'
 import type { ProductCategory } from '@/types/product'
-import type { Supplier } from '@/types/supplier'
+import type { CreateSupplierPayload, Supplier } from '@/types/supplier'
 import type { Product } from '@/types/product'
 import { Package, Plus, Upload, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
@@ -44,6 +44,8 @@ export function ProductFormModal({
   const [isUploadingImage, setIsUploadingImage] = useState(false)
   const [isAddingCategory, setIsAddingCategory] = useState(false)
   const [newCategoryName, setNewCategoryName] = useState('')
+  const [isAddingSupplier, setIsAddingSupplier] = useState(false)
+  const [newSupplierName, setNewSupplierName] = useState('')
   const fileInputRef = useRef<HTMLInputElement>(null)
   const isEditing = Boolean(product)
 
@@ -87,6 +89,8 @@ export function ProductFormModal({
       setServerError(null)
       setIsAddingCategory(false)
       setNewCategoryName('')
+      setIsAddingSupplier(false)
+      setNewSupplierName('')
     }
   }, [isOpen, product])
 
@@ -106,6 +110,25 @@ export function ProductFormModal({
       setNewCategoryName('')
     } catch (err) {
       setServerError(err instanceof ApiError ? err.message : 'Unable to create that category. Please try again.')
+    }
+  }
+
+  const supplierMutation = useOfflineMutation<CreateSupplierPayload>(
+    'supplier',
+    (payload) => `New supplier: ${payload.name}`,
+  )
+  async function handleAddSupplier() {
+    setServerError(null)
+    try {
+      const result = await supplierMutation.mutateAsync({ payload: { name: newSupplierName } })
+      if (!result.queued) {
+        await queryClient.invalidateQueries({ queryKey: ['suppliers'] })
+        setValue('supplierId', (result.data as { id: string }).id, { shouldValidate: true })
+      }
+      setIsAddingSupplier(false)
+      setNewSupplierName('')
+    } catch (err) {
+      setServerError(err instanceof ApiError ? err.message : 'Unable to create that supplier. Please try again.')
     }
   }
 
@@ -300,18 +323,47 @@ export function ProductFormModal({
         </div>
 
         <FormField label="Supplier (optional)" htmlFor="supplierId">
-          <select
-            id="supplierId"
-            {...register('supplierId')}
-            className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500/40 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100"
-          >
-            <option value="">No supplier</option>
-            {suppliers?.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.name}
-              </option>
-            ))}
-          </select>
+          {isAddingSupplier ? (
+            <div className="flex gap-2">
+              <Input
+                autoFocus
+                placeholder="New supplier name"
+                value={newSupplierName}
+                onChange={(e) => setNewSupplierName(e.target.value)}
+              />
+              <Button
+                type="button"
+                size="sm"
+                isLoading={supplierMutation.isPending}
+                disabled={!newSupplierName.trim()}
+                onClick={() => void handleAddSupplier()}
+              >
+                Add
+              </Button>
+              <Button type="button" variant="ghost" size="sm" onClick={() => setIsAddingSupplier(false)}>
+                Cancel
+              </Button>
+            </div>
+          ) : (
+            <div className="flex gap-2">
+              <select
+                id="supplierId"
+                {...register('supplierId')}
+                className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500/40 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100"
+              >
+                <option value="">No supplier</option>
+                {suppliers?.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name}
+                  </option>
+                ))}
+              </select>
+              <Button type="button" variant="secondary" size="sm" onClick={() => setIsAddingSupplier(true)}>
+                <Plus className="h-3.5 w-3.5" />
+                New
+              </Button>
+            </div>
+          )}
         </FormField>
 
         <div className="grid grid-cols-2 gap-3">

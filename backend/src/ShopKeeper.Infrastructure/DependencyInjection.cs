@@ -72,6 +72,10 @@ public static class DependencyInjection
         // unconditionally rather than only in the offline edition's own startup.
         services.AddSingleton<ILocalIdentityCache, NoOpLocalIdentityCache>();
 
+        // Overridden by ShopKeeper.Api.Local's own Program.cs - see DefaultEditionInfo's doc
+        // comment for why this has to be registered here unconditionally too.
+        services.AddSingleton<IEditionInfo, DefaultEditionInfo>();
+
         // Real delivery only when configured - same "absence never breaks startup" pattern as
         // Redis below. Local/CI dev has neither configured, so it keeps using
         // LoggingEmailSender. Resend takes priority over SES when both happen to be present:

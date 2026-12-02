@@ -20,7 +20,9 @@ public class GetNotificationPreferencesQueryHandler(IAppDbContext db, ICurrentUs
         var preference = await db.NotificationPreferences.FirstOrDefaultAsync(p => p.UserId == userId, cancellationToken);
 
         return preference is null
-            ? new NotificationPreferenceDto(true, true)
-            : new NotificationPreferenceDto(preference.NotifyOnJoinRequest, preference.NotifyOnLowStock);
+            ? new NotificationPreferenceDto(true, true, true, true)
+            : new NotificationPreferenceDto(
+                preference.NotifyOnJoinRequest, preference.NotifyOnLowStock,
+                preference.NotifyOnDailyReminder, preference.NotifyOnPersonalReminder);
     }
 }

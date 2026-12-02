@@ -47,5 +47,9 @@ public interface IAppDbContext
     /// in the SaaS deployment.</summary>
     DbSet<LocalAppSettings> LocalAppSettings { get; }
 
+    /// <summary>Offline-edition-only - see PersonalReminder's doc comment. Always empty/unused
+    /// in the SaaS deployment.</summary>
+    DbSet<PersonalReminder> PersonalReminders { get; }
+
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }

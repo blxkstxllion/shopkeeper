@@ -11,4 +11,6 @@ export interface AppNotification {
 export interface NotificationPreferences {
   notifyOnJoinRequest: boolean
   notifyOnLowStock: boolean
+  notifyOnDailyReminder: boolean
+  notifyOnPersonalReminder: boolean
 }

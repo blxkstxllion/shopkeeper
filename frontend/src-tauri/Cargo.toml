@@ -33,6 +33,11 @@ tauri-plugin-store = "2"
 # Registering the plugin and actually spawning anything stays feature-gated in lib.rs - this is
 # just an inert, unused dependency in the SaaS desktop build.
 tauri-plugin-shell = "2"
+# Same unconditional-dependency-but-feature-gated-usage reasoning as tauri-plugin-shell above -
+# capabilities/offline.json's notification:default permission needs this compiled in for every
+# build's schema validation to pass, even though only the Offline Edition ever actually registers
+# the plugin or sends a real OS toast (see lib.rs).
+tauri-plugin-notification = "2"
 
 [features]
 # Registers tauri-plugin-shell and spawns the bundled .NET backend as a child process (see

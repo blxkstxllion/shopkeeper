@@ -12,6 +12,7 @@
           "sidecar": true
         }
       ]
-    }
+    },
+    "notification:default"
   ]
 }

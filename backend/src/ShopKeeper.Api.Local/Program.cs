@@ -45,6 +45,13 @@ Directory.CreateDirectory(appDataRoot);
 builder.Configuration["ConnectionStrings:Default"] = $"Data Source={Path.Combine(appDataRoot, "shopkeeper.db")}";
 builder.Configuration["Database:Provider"] = "Sqlite";
 builder.Configuration["Urls"] = "http://127.0.0.1:58732";
+// Must be set before builder.Build() - LocalFileStorageService (a singleton, resolved lazily
+// on first upload) reads this via IConfiguration, and without this override it falls back to
+// ContentRootPath/App_Data/uploads, a different directory than the one UseStaticFiles below
+// actually serves "/uploads" from. See LocalFileStorageService's doc comment for the bug this
+// mismatch caused: uploads silently wrote to the wrong place, every image 404'd.
+var uploadsPath = Path.Combine(appDataRoot, "uploads");
+builder.Configuration["Uploads:RootPath"] = uploadsPath;
 // Never validated in this edition (no AddJwtBearer scheme) - exists only because
 // CompleteOnboardingCommand internally calls TokenIssuer.IssueAsync as a side effect, which
 // would throw without a syntactically-valid (32+ byte) secret. See CompleteLocalSetupCommand's
@@ -63,6 +70,13 @@ builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
 
 builder.Services.AddSingleton<ILocalIdentityCache, LocalIdentityCache>();
+builder.Services.AddSingleton<IEditionInfo>(new OfflineEditionInfo());
+
+// Only registered here, not in AddInfrastructure like ScheduledReportRunner - daily restock/
+// personal reminders are an offline-edition-only concept (see PersonalReminder's doc comment),
+// so the SaaS process should never even instantiate this hosted service, not just never have
+// anything for it to find.
+builder.Services.AddHostedService<ShopKeeper.Infrastructure.BackgroundJobs.OfflineReminderRunner>();
 
 // The only auth scheme in this edition - see LocalAuthenticationHandler's doc comment for why
 // there's no JWT/login at all. No CORS restriction either: this process only ever binds to
@@ -87,7 +101,6 @@ var app = builder.Build();
 
 // Same %LOCALAPPDATA% directory as the DB above, not ContentRootPath - product images need to
 // survive and remain writable regardless of where the sidecar binary itself is installed.
-var uploadsPath = Path.Combine(appDataRoot, "uploads");
 Directory.CreateDirectory(uploadsPath);
 
 using (var scope = app.Services.CreateScope())

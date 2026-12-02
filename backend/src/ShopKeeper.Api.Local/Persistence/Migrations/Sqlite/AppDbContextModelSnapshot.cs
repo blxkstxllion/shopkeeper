@@ -769,11 +769,21 @@ namespace ShopKeeper.Api.Local.Persistence.Migrations.Sqlite
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("TEXT");
 
+                    b.Property<bool>("NotifyOnDailyReminder")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasDefaultValue(true);
+
                     b.Property<bool>("NotifyOnJoinRequest")
                         .HasColumnType("INTEGER");
 
                     b.Property<bool>("NotifyOnLowStock")
                         .HasColumnType("INTEGER");
+
+                    b.Property<bool>("NotifyOnPersonalReminder")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasDefaultValue(true);
 
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .HasColumnType("TEXT");
@@ -1128,6 +1138,44 @@ namespace ShopKeeper.Api.Local.Persistence.Migrations.Sqlite
                             Name = "Use AI Consultant",
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
                         });
+                });
+
+            modelBuilder.Entity("ShopKeeper.Domain.Entities.PersonalReminder", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("BusinessId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset>("DueAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Message")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset?>("TriggeredAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BusinessId");
+
+                    b.HasIndex("UserId", "TriggeredAt", "DueAt");
+
+                    b.ToTable("PersonalReminders", (string)null);
                 });
 
             modelBuilder.Entity("ShopKeeper.Domain.Entities.Product", b =>
@@ -2108,6 +2156,25 @@ namespace ShopKeeper.Api.Local.Persistence.Migrations.Sqlite
                     b.Navigation("InvitedByUser");
 
                     b.Navigation("Role");
+                });
+
+            modelBuilder.Entity("ShopKeeper.Domain.Entities.PersonalReminder", b =>
+                {
+                    b.HasOne("ShopKeeper.Domain.Entities.Business", "Business")
+                        .WithMany()
+                        .HasForeignKey("BusinessId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("ShopKeeper.Domain.Entities.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Business");
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("ShopKeeper.Domain.Entities.Product", b =>
