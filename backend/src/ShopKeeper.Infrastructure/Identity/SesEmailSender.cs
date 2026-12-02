@@ -7,6 +7,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using MimeKit;
 using ShopKeeper.Application.Common.Interfaces;
+using ShopKeeper.Domain.Enums;
 
 /// <summary>
 /// Sends real transactional email via AWS SES v2. Credentials are resolved through the
@@ -110,6 +111,27 @@ public class SesEmailSender(
             // that fails to deliver should be retried next cycle, not crash the runner.
             logger.LogError(ex, "Failed to send scheduled report email to {Email} via SES", toEmail);
         }
+    }
+
+    public Task SendFeedbackAsync(
+        FeedbackType type, string message, string? contactEmail, string? businessContext, string source,
+        CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(_settings.FeedbackRecipientEmail))
+        {
+            // Unset in local/CI dev - a missing operator inbox address must never fail the
+            // submission itself, same "absence never breaks the caller" contract every other
+            // method here follows for delivery failures.
+            logger.LogInformation(
+                "[FEEDBACK] {Type} from {Source} ({Business}): {Message}", type, source, businessContext ?? "anonymous", message);
+            return Task.CompletedTask;
+        }
+
+        return SendAsync(
+            _settings.FeedbackRecipientEmail,
+            $"[Feedback] {type}: The Shop Keeper",
+            FeedbackEmailBody.Build(type, message, contactEmail, businessContext, source),
+            ct);
     }
 
     private async Task SendAsync(string toEmail, string subject, (string Html, string Text) body, CancellationToken ct)
