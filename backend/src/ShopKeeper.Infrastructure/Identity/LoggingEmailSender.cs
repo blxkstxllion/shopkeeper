@@ -2,6 +2,7 @@ namespace ShopKeeper.Infrastructure.Identity;
 
 using Microsoft.Extensions.Logging;
 using ShopKeeper.Application.Common.Interfaces;
+using ShopKeeper.Domain.Enums;
 
 /// <summary>
 /// Development-only stand-in for a real transactional email provider. Logs the message
@@ -42,6 +43,16 @@ public class LoggingEmailSender(ILogger<LoggingEmailSender> logger) : IEmailSend
         logger.LogInformation(
             "[DEV EMAIL] Scheduled report for {BusinessName} to {Email}. Attachment: {FileName} ({Size} bytes)",
             businessName, toEmail, attachmentFileName, attachment.Length);
+        return Task.CompletedTask;
+    }
+
+    public Task SendFeedbackAsync(
+        FeedbackType type, string message, string? contactEmail, string? businessContext, string source,
+        CancellationToken ct = default)
+    {
+        logger.LogInformation(
+            "[DEV EMAIL] [FEEDBACK] {Type} from {Source} ({Business}, reply to {ContactEmail}): {Message}",
+            type, source, businessContext ?? "anonymous", contactEmail ?? "none", message);
         return Task.CompletedTask;
     }
 }
