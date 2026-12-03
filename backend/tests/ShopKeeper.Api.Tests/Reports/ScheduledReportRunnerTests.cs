@@ -6,6 +6,7 @@ using Microsoft.Extensions.Options;
 using ShopKeeper.Api.Tests.TestHelpers;
 using ShopKeeper.Application.Common.Interfaces;
 using ShopKeeper.Domain.Entities;
+using ShopKeeper.Domain.Enums;
 using ShopKeeper.Infrastructure.BackgroundJobs;
 using ShopKeeper.Infrastructure.Identity;
 using ReportExportFormat = ShopKeeper.Domain.Entities.ReportExportFormat;
@@ -45,6 +46,10 @@ public class ScheduledReportRunnerTests : IDisposable
             ReportEmailsSent++;
             return Task.CompletedTask;
         }
+
+        public Task SendFeedbackAsync(
+            FeedbackType type, string message, string? contactEmail, string? businessContext, string source, CancellationToken ct = default) =>
+            Task.CompletedTask;
     }
 
     private class ThrowingEmailSender : IEmailSender
@@ -61,6 +66,10 @@ public class ScheduledReportRunnerTests : IDisposable
         public Task SendReportEmailAsync(
             string toEmail, string businessName, byte[] attachment, string attachmentFileName, string contentType, CancellationToken ct = default) =>
             throw new InvalidOperationException("Simulated delivery failure (e.g. recipient rejected).");
+
+        public Task SendFeedbackAsync(
+            FeedbackType type, string message, string? contactEmail, string? businessContext, string source, CancellationToken ct = default) =>
+            Task.CompletedTask;
     }
 
     private ScheduledReportRunner BuildRunner(IAppDbContext db, TestCurrentUserService owner, IEmailSender emailSender)

@@ -23,4 +23,10 @@ public class EmailSettings
 
     /// <summary>Base URL of the deployed frontend (no trailing slash), used to build links in email bodies - e.g. "https://app.example.com".</summary>
     public string FrontendBaseUrl { get; set; } = default!;
+
+    /// <summary>Where SendFeedbackAsync delivers bug reports/suggestions - this app's own
+    /// operator inbox, not any user's address. Optional: unset in local/CI dev, where
+    /// SubmitFeedbackCommand still succeeds (LoggingEmailSender just logs it) rather than
+    /// failing a feature that has nothing to do with whether this one address is configured.</summary>
+    public string? FeedbackRecipientEmail { get; set; }
 }

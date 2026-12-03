@@ -99,6 +99,14 @@ builder.Services.AddCors(options =>
             // instead of silently falling back to a client-generated one.
             .WithExposedHeaders("Content-Disposition");
     });
+
+    // Deliberately separate from FrontendCorsPolicy, not an addition to frontendOrigins: the
+    // Offline Edition's Tauri webview (a tauri://localhost-style origin, not in that allowlist
+    // at all) needs to reach this one endpoint directly over the public internet, since its own
+    // local sidecar has no AWS/Resend credentials to send email itself - see FeedbackController's
+    // doc comment. AllowAnyOrigin can't be combined with AllowCredentials, which is fine here:
+    // this POST carries no cookie, nothing to send credentials for.
+    options.AddPolicy("feedback", policy => policy.AllowAnyOrigin().AllowAnyHeader().WithMethods("POST"));
 });
 
 var jwtSettings = builder.Configuration.GetSection(JwtSettings.SectionName).Get<JwtSettings>()
@@ -180,6 +188,20 @@ builder.Services.AddRateLimiter(options =>
         {
             PermitLimit = 10,
             Window = TimeSpan.FromMinutes(1),
+            QueueLimit = 0,
+        }));
+
+    // FeedbackController is unauthenticated (the Offline Edition has no account to partition by)
+    // and its own CORS policy opens it to any origin - without a throttle, it's an open relay
+    // straight into the operator's personal inbox. Partitioned by IP like AuthRateLimitPolicy,
+    // but looser: a real user submitting one bug report is nowhere near this limit, it's purely
+    // an abuse backstop.
+    options.AddPolicy("feedback", httpContext => RateLimitPartition.GetFixedWindowLimiter(
+        partitionKey: httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        factory: _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = 5,
+            Window = TimeSpan.FromMinutes(10),
             QueueLimit = 0,
         }));
 

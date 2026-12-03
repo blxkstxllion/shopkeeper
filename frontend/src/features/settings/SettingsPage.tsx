@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { Store, Percent, ShieldCheck, Users, Bell, CreditCard, type LucideIcon } from 'lucide-react'
+import { Store, Percent, ShieldCheck, Users, Bell, CreditCard, MessageSquareText, type LucideIcon } from 'lucide-react'
 import { BusinessProfileSection } from './BusinessProfileSection'
 import { TaxSettingsSection } from './TaxSettingsSection'
 import { TwoFactorSection } from './TwoFactorSection'
@@ -9,8 +9,9 @@ import { PlanBillingSection } from './PlanBillingSection'
 import { RolesSection } from './RolesSection'
 import { NotificationPreferencesSection } from './NotificationPreferencesSection'
 import { PersonalRemindersSection } from '@/offline-edition/PersonalRemindersSection'
+import { FeedbackForm } from '@/features/feedback/FeedbackForm'
 
-type SectionId = 'business' | 'tax' | 'roles' | 'notifications' | 'security' | 'subscription'
+type SectionId = 'business' | 'tax' | 'roles' | 'notifications' | 'security' | 'subscription' | 'feedback'
 
 interface SectionConfig {
   id: SectionId
@@ -25,6 +26,10 @@ const ALL_SECTIONS: SectionConfig[] = [
   { id: 'notifications', label: 'Notifications', icon: Bell },
   { id: 'security', label: 'Security', icon: ShieldCheck },
   { id: 'subscription', label: 'Subscription', icon: CreditCard },
+  // Not excluded for the Offline Edition below - unlike every other section here, feedback is
+  // the one thing that edition's users need *more*, not less, since there's no account/support
+  // channel of any kind otherwise reachable from the app.
+  { id: 'feedback', label: 'Feedback', icon: MessageSquareText },
 ]
 
 // Roles (no multi-user accounts to assign them to), Security (2FA/sessions are login constructs -
@@ -103,6 +108,8 @@ export function SettingsPage() {
               <NotificationPreferencesSection />
               {import.meta.env.VITE_EDITION === 'offline' && <PersonalRemindersSection />}
             </div>
+          ) : activeId === 'feedback' ? (
+            <FeedbackForm />
           ) : null}
         </div>
       </div>

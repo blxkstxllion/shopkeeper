@@ -6,6 +6,7 @@ using System.Text.Json.Serialization;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using ShopKeeper.Application.Common.Interfaces;
+using ShopKeeper.Domain.Enums;
 
 /// <summary>
 /// Sends real transactional email via the Resend API (https://resend.com) - a plain REST
@@ -92,6 +93,24 @@ public class ResendEmailSender(HttpClient httpClient, IOptions<EmailSettings> op
                 Text: body.Text,
                 Attachments: [new ResendAttachment(attachmentFileName, Convert.ToBase64String(attachment), contentType)]),
             toEmail,
+            ct);
+    }
+
+    public Task SendFeedbackAsync(
+        FeedbackType type, string message, string? contactEmail, string? businessContext, string source,
+        CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(_settings.FeedbackRecipientEmail))
+        {
+            logger.LogInformation(
+                "[FEEDBACK] {Type} from {Source} ({Business}): {Message}", type, source, businessContext ?? "anonymous", message);
+            return Task.CompletedTask;
+        }
+
+        return SendAsync(
+            _settings.FeedbackRecipientEmail,
+            $"[Feedback] {type}: The Shop Keeper",
+            FeedbackEmailBody.Build(type, message, contactEmail, businessContext, source),
             ct);
     }
 
