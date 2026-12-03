@@ -57,6 +57,11 @@ services:
       - Email__FromName=${EMAIL_FROM_NAME:-The Shop Keeper}
       - Email__Region=${AWS_REGION:-us-east-1}
       - Email__FrontendBaseUrl=https://${DOMAIN:?DOMAIN must be set - see .env.example}
+      # Deliberately NOT :? required, same reasoning as Email__ResendApiKey above - a fresh
+      # deployment must not hard-fail just because the operator hasn't picked a feedback inbox
+      # yet. Unset, SendFeedbackAsync falls back to logging instead of emailing - see
+      # EmailSettings.FeedbackRecipientEmail's doc comment.
+      - Email__FeedbackRecipientEmail=${EMAIL_FEEDBACK_RECIPIENT:-}
       # Deliberately NOT :? required, unlike Email/JWT above - a fresh deployment must not
       # hard-fail before the 4 Paystack Plans even exist in the dashboard yet. Presence of
       # Paystack__SecretKey is what switches SetPlanTierCommand off today's fully self-serve
