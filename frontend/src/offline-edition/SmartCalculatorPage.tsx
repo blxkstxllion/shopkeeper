@@ -4,6 +4,7 @@ import { Calculator, Delete, Loader2, Percent, Receipt, Scale, Sparkles, Wallet 
 import { getAdvisorAnswer, getAdvisorQuestions } from '@/api/advisor'
 import { Card } from '@/components/ui/Card'
 import { Input, FormField } from '@/components/ui/Input'
+import { Alert } from '@/components/ui/Alert'
 import { ApiError } from '@/lib/api-client'
 import { UpgradePrompt } from '@/components/ui/UpgradePrompt'
 import { formatMoney } from '@/lib/format'
@@ -114,11 +115,13 @@ function CalculatorCard({
   title,
   children,
   result,
+  error,
 }: {
   icon: typeof Calculator
   title: string
   children: ReactNode
   result: string | null
+  error?: string | null
 }) {
   return (
     <Card className="p-4">
@@ -127,10 +130,16 @@ function CalculatorCard({
         {title}
       </p>
       <div className="grid grid-cols-2 gap-3">{children}</div>
-      {result && (
-        <div className="mt-3 rounded-xl bg-primary-50 p-3 text-sm text-primary-800 dark:bg-primary-900/20 dark:text-primary-300">
-          {result}
+      {error ? (
+        <div className="mt-3">
+          <Alert tone="error">{error}</Alert>
         </div>
+      ) : (
+        result && (
+          <div className="mt-3 rounded-xl bg-primary-50 p-3 text-sm text-primary-800 dark:bg-primary-900/20 dark:text-primary-300">
+            {result}
+          </div>
+        )
       )}
     </Card>
   )
@@ -141,6 +150,14 @@ function useNumberField(initial = '') {
   const value = Number(raw)
   const isValid = raw.trim() !== '' && Number.isFinite(value) && value >= 0
   return { raw, setRaw, value, isValid }
+}
+
+/** Only complains once the user has actually typed something invalid (non-numeric or negative) -
+ * an untouched/empty field isn't an error, it's just an incomplete form, so it stays silent
+ * rather than nagging before the user has had a chance to fill both fields in. */
+function describeFieldIssue(field: ReturnType<typeof useNumberField>, label: string): string | null {
+  if (field.raw.trim() === '' || field.isValid) return null
+  return `${label} must be a valid number, 0 or higher.`
 }
 
 function MarginMarkupCalculator() {
@@ -158,8 +175,15 @@ function MarginMarkupCalculator() {
         : `Selling at ${formatMoney(price.value)} against a cost of ${formatMoney(cost.value)} loses ${formatMoney(Math.abs(profit))} per unit.`
   }
 
+  const error =
+    describeFieldIssue(cost, 'Cost price') ??
+    describeFieldIssue(price, 'Selling price') ??
+    (cost.isValid && price.isValid && price.value === 0
+      ? 'Selling price must be greater than 0 to calculate a margin.'
+      : null)
+
   return (
-    <CalculatorCard icon={Scale} title="Margin & markup" result={result}>
+    <CalculatorCard icon={Scale} title="Margin & markup" result={result} error={error}>
       <FormField label="Cost price" htmlFor="margin-cost">
         <Input
           id="margin-cost"
@@ -195,8 +219,10 @@ function DiscountCalculator() {
     result = `A ${discount.value}% discount on ${formatMoney(price.value)} brings the price down to ${formatMoney(final)} — a savings of ${formatMoney(discountAmount)}.`
   }
 
+  const error = describeFieldIssue(price, 'Original price') ?? describeFieldIssue(discount, 'Discount %')
+
   return (
-    <CalculatorCard icon={Percent} title="Discount" result={result}>
+    <CalculatorCard icon={Percent} title="Discount" result={result} error={error}>
       <FormField label="Original price" htmlFor="discount-price">
         <Input
           id="discount-price"
@@ -239,8 +265,10 @@ function TaxCalculator() {
     }
   }
 
+  const error = describeFieldIssue(amount, mode === 'add' ? 'Amount' : 'Total') ?? describeFieldIssue(rate, 'Tax rate')
+
   return (
-    <CalculatorCard icon={Receipt} title="Tax / VAT" result={result}>
+    <CalculatorCard icon={Receipt} title="Tax / VAT" result={result} error={error}>
       <FormField label={mode === 'add' ? 'Amount (before tax)' : 'Total (tax included)'} htmlFor="tax-amount">
         <Input
           id="tax-amount"
@@ -291,8 +319,15 @@ function BreakEvenCalculator() {
     result = `With ${formatMoney(fixedCosts.value)} in fixed costs and ${formatMoney(profitPerUnit.value)} profit per unit, you need to sell ${units} unit${units === 1 ? '' : 's'} to break even.`
   }
 
+  const error =
+    describeFieldIssue(fixedCosts, 'Fixed costs') ??
+    describeFieldIssue(profitPerUnit, 'Profit per unit') ??
+    (fixedCosts.isValid && profitPerUnit.isValid && profitPerUnit.value === 0
+      ? "Profit per unit must be greater than 0 - you'd never break even at exactly 0 profit."
+      : null)
+
   return (
-    <CalculatorCard icon={Scale} title="Break-even" result={result}>
+    <CalculatorCard icon={Scale} title="Break-even" result={result} error={error}>
       <FormField
         label="Fixed costs"
         htmlFor="breakeven-costs"
@@ -334,8 +369,16 @@ function LoanCalculator() {
     result = `A loan of ${formatMoney(principal.value)} at ${rate.value}% annual interest over ${months.value} month${months.value === 1 ? '' : 's'} means ${formatMoney(interest)} in interest — ${formatMoney(total)} total, about ${formatMoney(monthly)} per month.`
   }
 
+  const error =
+    describeFieldIssue(principal, 'Loan amount') ??
+    describeFieldIssue(rate, 'Annual interest') ??
+    describeFieldIssue(months, 'Loan term') ??
+    (principal.isValid && rate.isValid && months.isValid && months.value === 0
+      ? 'Loan term must be at least 1 month.'
+      : null)
+
   return (
-    <CalculatorCard icon={Wallet} title="Loan / interest" result={result}>
+    <CalculatorCard icon={Wallet} title="Loan / interest" result={result} error={error}>
       <FormField label="Loan amount" htmlFor="loan-principal">
         <Input
           id="loan-principal"
