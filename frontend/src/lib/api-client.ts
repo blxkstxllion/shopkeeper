@@ -122,7 +122,22 @@ apiClient.interceptors.response.use(
     const originalRequest = error.config as RetryableConfig | undefined
     const isRefreshCall = originalRequest?.url?.includes('/auth/refresh')
 
-    if (error.response?.status === 401 && originalRequest && !originalRequest._retried && !isRefreshCall) {
+    // The Offline Edition has no refresh-token/cookie session at all (see withCredentials
+    // above) - a 401 there can only mean LocalApiTokenMiddleware rejected the request, which
+    // retrying via /auth/refresh can never fix. Worse than a no-op: refreshAuthSession's plain
+    // axios.post (not apiClient) never attaches X-Local-Api-Token either, so it was always
+    // getting its own 401 straight back from that same middleware - silently swallowing
+    // whatever the original error actually was behind a generic "unable to reach the server"
+    // message. Found via a real "Sales history won't load" report that this masked.
+    const isOffline = import.meta.env.VITE_EDITION === 'offline'
+
+    if (
+      !isOffline &&
+      error.response?.status === 401 &&
+      originalRequest &&
+      !originalRequest._retried &&
+      !isRefreshCall
+    ) {
       originalRequest._retried = true
 
       const result = await dedupedRefresh()
