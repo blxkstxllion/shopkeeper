@@ -40,16 +40,6 @@ public class GetSalesQueryHandler(IAppDbContext db, ICurrentUserService currentU
             query = query.Where(x => x.sale.BranchId == effectiveBranchId);
         }
 
-        if (request.From.HasValue)
-        {
-            query = query.Where(x => x.sale.CreatedAt >= request.From);
-        }
-
-        if (request.To.HasValue)
-        {
-            query = query.Where(x => x.sale.CreatedAt <= request.To);
-        }
-
         if (!string.IsNullOrWhiteSpace(request.Status) && Enum.TryParse<Domain.Enums.SaleStatus>(request.Status, out var status))
         {
             query = query.Where(x => x.sale.Status == status);
@@ -60,14 +50,37 @@ public class GetSalesQueryHandler(IAppDbContext db, ICurrentUserService currentU
             query = query.Where(x => x.sale.CustomerId == request.CustomerId);
         }
 
-        query = query.OrderByDescending(x => x.sale.CreatedAt);
+        // From/To filtering, ordering, and pagination all happen client-side below, after a
+        // single materializing round trip: the SQLite provider this edition actually runs on
+        // can't translate a relational comparison or an ORDER BY on a DateTimeOffset column at
+        // all (same constraint GetDashboardSummaryQuery's and ScheduledReportRunner's own doc
+        // comments document) - this threw InvalidOperationException on every real call against
+        // SQLite, caught live on a real Offline Edition install opening Sales History for the
+        // first time, not by any test (nothing previously exercised GetSalesQuery against
+        // SQLite at all). Matches GetDashboardSummaryQuery's own precedent for this exact
+        // limitation; revisit if a single business's sale volume ever makes this the bottleneck.
+        var materialized = await query.ToListAsync(cancellationToken);
 
-        var totalCount = await query.CountAsync(cancellationToken);
+        IEnumerable<(Domain.Entities.Sale sale, string Name, string FirstName, string LastName, int ItemCount)> filtered =
+            materialized.Select(x => (x.sale, x.Name, x.FirstName, x.LastName, x.ItemCount));
+
+        if (request.From.HasValue)
+        {
+            filtered = filtered.Where(x => x.sale.CreatedAt >= request.From);
+        }
+
+        if (request.To.HasValue)
+        {
+            filtered = filtered.Where(x => x.sale.CreatedAt <= request.To);
+        }
+
+        var ordered = filtered.OrderByDescending(x => x.sale.CreatedAt).ToList();
+        var totalCount = ordered.Count;
 
         var page = Math.Max(request.Page, 1);
         var pageSize = Math.Clamp(request.PageSize, 1, 200);
 
-        var rows = await query.Skip((page - 1) * pageSize).Take(pageSize).ToListAsync(cancellationToken);
+        var rows = ordered.Skip((page - 1) * pageSize).Take(pageSize).ToList();
 
         var items = rows.Select(x => new SaleListItemDto(
             x.sale.Id, x.sale.SaleNumber, x.Name, $"{x.FirstName} {x.LastName}", x.sale.Total, x.sale.GrossProfit,

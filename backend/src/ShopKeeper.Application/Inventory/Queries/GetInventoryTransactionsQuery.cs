@@ -43,14 +43,18 @@ public class GetInventoryTransactionsQueryHandler(IAppDbContext db, ICurrentUser
             query = query.Where(x => x.t.BranchId == effectiveBranchId);
         }
 
-        query = query.OrderByDescending(x => x.t.CreatedAt);
-
-        var totalCount = await query.CountAsync(cancellationToken);
+        // Ordered and paged client-side, after the (server-side, translatable) filters above -
+        // EF Core's SQLite provider can't translate ORDER BY on a DateTimeOffset column at all
+        // (same constraint GetDashboardSummaryQuery's/GetSalesQuery's own doc comments document;
+        // this threw on every call against SQLite, untested until now).
+        var materialized = await query.ToListAsync(cancellationToken);
+        var ordered = materialized.OrderByDescending(x => x.t.CreatedAt).ToList();
+        var totalCount = ordered.Count;
 
         var page = Math.Max(request.Page, 1);
         var pageSize = Math.Clamp(request.PageSize, 1, 200);
 
-        var rows = await query.Skip((page - 1) * pageSize).Take(pageSize).ToListAsync(cancellationToken);
+        var rows = ordered.Skip((page - 1) * pageSize).Take(pageSize).ToList();
 
         var items = rows.Select(x => new InventoryTransactionDto(
             x.t.Id, x.t.ProductId, x.Name, x.t.BranchId, x.BranchName, x.t.Type.ToString(),

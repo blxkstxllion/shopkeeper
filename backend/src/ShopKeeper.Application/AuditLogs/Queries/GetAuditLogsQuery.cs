@@ -45,28 +45,34 @@ public class GetAuditLogsQueryHandler(IAppDbContext db, ICurrentUserService curr
             query = query.Where(log => log.UserId == request.UserId);
         }
 
+        // From/To, ordering, and paging all happen client-side below, after the (server-side,
+        // indexed) filters above - EF Core's SQLite provider can't translate a relational
+        // comparison OR an ORDER BY on a DateTimeOffset column at all (confirmed: a From/To
+        // filter run server-side here previously threw InvalidOperationException the moment
+        // either was actually supplied - untested until now, since no test ever passed From/To).
+        // Audit-log volume per business is not expected to be large enough for this to matter;
+        // if that changes, the fix is a provider-specific DateTimeOffset value converter, not
+        // per-query workarounds.
+        var materialized = await query.ToListAsync(cancellationToken);
+
+        var filtered = materialized.AsEnumerable();
         if (request.From.HasValue)
         {
-            query = query.Where(log => log.CreatedAt >= request.From);
+            filtered = filtered.Where(log => log.CreatedAt >= request.From);
         }
 
         if (request.To.HasValue)
         {
-            query = query.Where(log => log.CreatedAt <= request.To);
+            filtered = filtered.Where(log => log.CreatedAt <= request.To);
         }
 
-        var totalCount = await query.CountAsync(cancellationToken);
+        var ordered = filtered.OrderByDescending(log => log.CreatedAt).ToList();
+        var totalCount = ordered.Count;
 
         var page = Math.Max(request.Page, 1);
         var pageSize = Math.Clamp(request.PageSize, 1, 200);
 
-        // Ordering and paging happen client-side, after the (server-side, indexed) filter above -
-        // EF Core's SQLite provider has no native ORDER BY support for DateTimeOffset columns
-        // (throws NotSupportedException), only Postgres does. Audit-log volume per business is
-        // not expected to be large enough for this to matter; if that changes, the fix is a
-        // provider-specific DateTimeOffset value converter, not per-query workarounds.
-        var filtered = await query.ToListAsync(cancellationToken);
-        var rows = filtered.OrderByDescending(log => log.CreatedAt).Skip((page - 1) * pageSize).Take(pageSize).ToList();
+        var rows = ordered.Skip((page - 1) * pageSize).Take(pageSize).ToList();
 
         var actorIds = rows.Where(r => r.UserId.HasValue).Select(r => r.UserId!.Value).Distinct().ToList();
         var actorNames = await db.Users.Where(u => actorIds.Contains(u.Id))
