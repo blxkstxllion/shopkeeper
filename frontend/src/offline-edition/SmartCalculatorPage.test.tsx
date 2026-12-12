@@ -92,4 +92,27 @@ describe('SmartCalculatorPage - margin & markup calculator', () => {
       ),
     ).toBeInTheDocument()
   })
+
+  it('shows no error while the form is still incomplete', async () => {
+    renderPage()
+    await userEvent.type(screen.getByLabelText('Cost price'), '20')
+
+    expect(screen.queryByText(/must be a valid number/)).not.toBeInTheDocument()
+  })
+
+  it('shows a specific error for a negative input instead of staying silent', async () => {
+    renderPage()
+    await userEvent.type(screen.getByLabelText('Cost price'), '-5')
+    await userEvent.type(screen.getByLabelText('Selling price'), '28')
+
+    expect(await screen.findByText('Cost price must be a valid number, 0 or higher.')).toBeInTheDocument()
+  })
+
+  it('shows a specific error when the selling price is exactly 0', async () => {
+    renderPage()
+    await userEvent.type(screen.getByLabelText('Cost price'), '20')
+    await userEvent.type(screen.getByLabelText('Selling price'), '0')
+
+    expect(await screen.findByText('Selling price must be greater than 0 to calculate a margin.')).toBeInTheDocument()
+  })
 })
