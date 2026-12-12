@@ -15,6 +15,11 @@
     <PackageReference Include="Microsoft.Extensions.Diagnostics.HealthChecks.EntityFrameworkCore" Version="8.0.30" />
     <PackageReference Include="Serilog.AspNetCore" Version="10.0.0" />
     <PackageReference Include="Swashbuckle.AspNetCore" Version="6.7.3" />
+    <!-- Direct override, not actually used by any of our own code - pins the transitive pull
+         from Microsoft.Extensions.DependencyModel (via EF Core/Serilog.AspNetCore) past 10.0.0,
+         which has two published high-severity advisories (GHSA-jhxf-6qff-p2jg, GHSA-mr7c-36pq-2g89).
+         Remove once those packages bump their own dependency past a patched version. -->
+    <PackageReference Include="System.Text.Json" Version="10.0.16" />
   </ItemGroup>
 
   <ItemGroup>

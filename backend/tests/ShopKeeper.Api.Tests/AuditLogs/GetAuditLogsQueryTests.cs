@@ -108,5 +108,29 @@ public class GetAuditLogsQueryTests : IDisposable
         Assert.Equal(3, result.TotalPages);
     }
 
+    [Fact]
+    public async Task GetAuditLogs_FiltersByDateRange_WithoutThrowing()
+    {
+        // Reproduces a real incident: this filter ran server-side against a DateTimeOffset
+        // column, which the SQLite provider can't translate a relational comparison on at all -
+        // threw InvalidOperationException the moment From/To was actually supplied, untested
+        // until this test existed (no prior test ever passed a From/To value).
+        var seeded = await PosTestFixture.SeedAsync(_db, _hasher, _jwt);
+        var owner = seeded.AsOwner();
+        var context = _db.CreateContext(owner);
+
+        context.AuditLogs.Add(new AuditLog { BusinessId = seeded.BusinessId, Action = "CreateProduct" });
+        await context.SaveChangesAsync(CancellationToken.None);
+
+        var withinRange = await new GetAuditLogsQueryHandler(context, owner).Handle(
+            new GetAuditLogsQuery(null, null, null, DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddDays(1), 1, 50),
+            CancellationToken.None);
+        Assert.Equal(1, withinRange.TotalCount);
+
+        var outsideRange = await new GetAuditLogsQueryHandler(context, owner).Handle(
+            new GetAuditLogsQuery(null, null, null, DateTimeOffset.UtcNow.AddDays(1), null, 1, 50), CancellationToken.None);
+        Assert.Equal(0, outsideRange.TotalCount);
+    }
+
     public void Dispose() => _db.Dispose();
 }
