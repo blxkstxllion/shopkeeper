@@ -12,6 +12,7 @@ import { IdleLogoutGuard } from '@/components/IdleLogoutGuard'
 import { LocalAuthProvider } from '@/offline-edition/LocalAuthContext'
 import { OfflineAppRouter } from '@/offline-edition/OfflineAppRouter'
 import { isLocalEdition } from '@/offline-android/runtime/isAndroidEdition'
+import { flushPendingFeedback } from '@/api/feedback'
 
 // Desktop Tauri, desktop Offline Edition, and the Android offline edition are all
 // Tauri-packaged native apps that ship current code to disk on every install - see the
@@ -70,8 +71,25 @@ function OfflineAppTree() {
   )
 }
 
+/** Runs for every edition (SaaS, Offline, Android) - a report saved while offline (see
+ * api/feedback.ts's submitFeedback) must go out on its own once connectivity returns, without
+ * the user having to revisit Settings. The mount-time call covers "was offline, app got closed,
+ * reopened already online" - no `online` event fires for that case since the app never
+ * transitioned from offline to online while running. */
+function useFlushPendingFeedbackOnReconnect() {
+  useEffect(() => {
+    void flushPendingFeedback()
+    function handleOnline() {
+      void flushPendingFeedback()
+    }
+    window.addEventListener('online', handleOnline)
+    return () => window.removeEventListener('online', handleOnline)
+  }, [])
+}
+
 export default function App() {
   useDisableServiceWorkerInDesktopApp()
+  useFlushPendingFeedbackOnReconnect()
 
   return (
     <ThemeProvider>

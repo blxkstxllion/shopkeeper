@@ -48,11 +48,11 @@ public class LoggingEmailSender(ILogger<LoggingEmailSender> logger) : IEmailSend
 
     public Task SendFeedbackAsync(
         FeedbackType type, string message, string? contactEmail, string? businessContext, string source,
-        CancellationToken ct = default)
+        string? appVersion, CancellationToken ct = default)
     {
         logger.LogInformation(
-            "[DEV EMAIL] [FEEDBACK] {Type} from {Source} ({Business}, reply to {ContactEmail}): {Message}",
-            type, source, businessContext ?? "anonymous", contactEmail ?? "none", message);
+            "[DEV EMAIL] [FEEDBACK] {Type} from {Source} v{AppVersion} ({Business}, reply to {ContactEmail}): {Message}",
+            type, source, appVersion ?? "unknown", businessContext ?? "anonymous", contactEmail ?? "none", message);
         return Task.CompletedTask;
     }
 }

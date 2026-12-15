@@ -48,7 +48,8 @@ public class ScheduledReportRunnerTests : IDisposable
         }
 
         public Task SendFeedbackAsync(
-            FeedbackType type, string message, string? contactEmail, string? businessContext, string source, CancellationToken ct = default) =>
+            FeedbackType type, string message, string? contactEmail, string? businessContext, string source,
+            string? appVersion, CancellationToken ct = default) =>
             Task.CompletedTask;
     }
 
@@ -68,7 +69,8 @@ public class ScheduledReportRunnerTests : IDisposable
             throw new InvalidOperationException("Simulated delivery failure (e.g. recipient rejected).");
 
         public Task SendFeedbackAsync(
-            FeedbackType type, string message, string? contactEmail, string? businessContext, string source, CancellationToken ct = default) =>
+            FeedbackType type, string message, string? contactEmail, string? businessContext, string source,
+            string? appVersion, CancellationToken ct = default) =>
             Task.CompletedTask;
     }
 

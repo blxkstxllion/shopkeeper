@@ -22,9 +22,13 @@ export function FeedbackForm() {
 
   const mutation = useMutation({
     mutationFn: () => submitFeedback(type, message.trim(), contactEmail.trim() || undefined),
-    onSuccess: () => {
+    onSuccess: (result) => {
       setServerError(null)
-      setSuccessMessage("Thanks - we've got it.")
+      setSuccessMessage(
+        result === 'queued'
+          ? "Saved - no internet right now, but we'll send it the moment you're back online."
+          : "Thanks - we've got it.",
+      )
       setMessage('')
       setContactEmail('')
       setTimeout(() => setSuccessMessage(null), 5000)
