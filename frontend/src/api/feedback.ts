@@ -10,7 +10,12 @@ export type FeedbackType = 'Bug' | 'Suggestion'
  * apiClient at that same backend, so they just use the normal relative path. */
 export async function submitFeedback(type: FeedbackType, message: string, contactEmail?: string): Promise<void> {
   const absoluteUrl: string | undefined = import.meta.env.VITE_FEEDBACK_API_URL
-  const source = import.meta.env.VITE_EDITION === 'offline' ? 'offline' : 'saas'
+  const source =
+    import.meta.env.VITE_EDITION === 'offline'
+      ? 'offline'
+      : import.meta.env.VITE_EDITION === 'android'
+        ? 'android'
+        : 'saas'
   const payload = { type, message, contactEmail: contactEmail || null, source }
 
   if (absoluteUrl) {

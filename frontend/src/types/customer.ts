@@ -27,7 +27,7 @@ export interface CreateCustomerPayload {
 
 export type UpdateCustomerPayload = CreateCustomerPayload & { id: string; isActive: boolean }
 
-export type CustomerLedgerEntryType = 'Charge' | 'Payment' | 'RefundCredit'
+export type CustomerLedgerEntryType = 'Charge' | 'Payment' | 'RefundCredit' | 'ChargeReversal'
 
 export interface CustomerLedgerEntry {
   id: string

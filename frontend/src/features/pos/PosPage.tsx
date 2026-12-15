@@ -173,7 +173,7 @@ export function PosPage() {
           </div>
         </div>
 
-        <div className="flex-1 overflow-y-auto pr-1 pb-16 md:pb-0">
+        <div className="flex-1 overflow-y-auto pr-1 pb-32 md:pb-0">
           {isLoading ? (
             <p className="p-6 text-sm text-slate-400">Loading products…</p>
           ) : (
@@ -202,7 +202,7 @@ export function PosPage() {
       <button
         type="button"
         onClick={() => setIsMobileCartOpen(true)}
-        className="fixed inset-x-0 bottom-0 z-40 flex items-center justify-between bg-primary-600 px-5 py-3.5 text-white shadow-lg md:hidden"
+        className="fixed inset-x-0 bottom-16 z-30 flex items-center justify-between bg-primary-600 px-5 py-3.5 text-white shadow-lg md:hidden"
       >
         <span className="flex items-center gap-2 text-sm font-medium">
           <ShoppingCart className="h-4 w-4" />

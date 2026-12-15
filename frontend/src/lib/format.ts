@@ -68,9 +68,16 @@ export function formatDateTime(iso: string): string {
  * Product/upload image URLs come back from the API as origin-relative paths
  * (e.g. "/uploads/products/xyz.jpg"), not full URLs - resolve against the API's
  * origin (VITE_API_BASE_URL minus its trailing "/api") so <img src> works directly.
+ * The Android offline edition has no upload server at all - uploadProductImage there
+ * returns a `data:` URL straight from FileReader (see offline-android/api/products.ts),
+ * which must also be returned as-is, same as an already-absolute http(s) URL; caught on
+ * a real device when displaying a product photo there crashed with "Cannot read
+ * properties of undefined (reading 'replace')" - VITE_API_BASE_URL is never set for
+ * Android, and a `data:` URL didn't match the http(s) check below, so it fell through
+ * to that undefined .replace() call.
  */
 export function resolveUploadUrl(path: string): string {
-  if (/^https?:\/\//i.test(path)) return path
-  const apiOrigin = import.meta.env.VITE_API_BASE_URL.replace(/\/api\/?$/, '')
+  if (/^(https?:|data:|blob:)/i.test(path)) return path
+  const apiOrigin = (import.meta.env.VITE_API_BASE_URL ?? '').replace(/\/api\/?$/, '')
   return `${apiOrigin}${path}`
 }

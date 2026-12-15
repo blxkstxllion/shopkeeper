@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { formatMoney, setActiveCurrencyCode } from './format'
+import { formatMoney, resolveUploadUrl, setActiveCurrencyCode } from './format'
 
 describe('formatMoney', () => {
   afterEach(() => {
@@ -26,5 +26,16 @@ describe('formatMoney', () => {
   it('falls back to a plain "CODE amount" format for a currency code Intl does not recognize, instead of throwing', () => {
     setActiveCurrencyCode('NOTREAL')
     expect(formatMoney(80)).toBe('NOTREAL 80.00')
+  })
+})
+
+describe('resolveUploadUrl', () => {
+  it('returns a data: URL as-is, not crashing on VITE_API_BASE_URL (unset for the Android edition)', () => {
+    const dataUrl = 'data:image/png;base64,iVBORw0KGgo='
+    expect(resolveUploadUrl(dataUrl)).toBe(dataUrl)
+  })
+
+  it('returns an already-absolute http(s) URL as-is', () => {
+    expect(resolveUploadUrl('https://example.com/x.jpg')).toBe('https://example.com/x.jpg')
   })
 })

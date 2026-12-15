@@ -14,6 +14,7 @@ import {
   History,
   type LucideIcon,
 } from 'lucide-react'
+import { isLocalEdition } from '@/offline-android/runtime/isAndroidEdition'
 
 export interface NavItem {
   label: string
@@ -52,8 +53,7 @@ const allNavItems: NavItem[] = [
 // Filtered/relabeled here, once, so Sidebar/MobileBottomNav (which just render whatever this
 // exports) need zero edition-awareness of their own.
 const offlineExcludedPaths = new Set(['/app/employees', '/app/branches'])
-const isOffline = import.meta.env.VITE_EDITION === 'offline'
 
 export const navItems: NavItem[] = allNavItems
-  .filter((item) => !isOffline || !offlineExcludedPaths.has(item.to))
-  .map((item) => (isOffline && item.to === '/app/ai' ? { ...item, label: 'Calculator', icon: Calculator } : item))
+  .filter((item) => !isLocalEdition || !offlineExcludedPaths.has(item.to))
+  .map((item) => (isLocalEdition && item.to === '/app/ai' ? { ...item, label: 'Calculator', icon: Calculator } : item))

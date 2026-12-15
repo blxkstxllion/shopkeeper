@@ -19,6 +19,7 @@ const ledgerTypeLabel: Record<string, string> = {
   Charge: 'Sold on credit',
   Payment: 'Payment received',
   RefundCredit: 'Refund applied to account',
+  ChargeReversal: 'Credit reversed (sale voided)',
 }
 
 export function CustomerDetailModal({

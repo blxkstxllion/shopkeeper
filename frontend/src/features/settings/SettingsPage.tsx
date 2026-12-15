@@ -10,6 +10,7 @@ import { RolesSection } from './RolesSection'
 import { NotificationPreferencesSection } from './NotificationPreferencesSection'
 import { PersonalRemindersSection } from '@/offline-edition/PersonalRemindersSection'
 import { FeedbackForm } from '@/features/feedback/FeedbackForm'
+import { isLocalEdition } from '@/offline-android/runtime/isAndroidEdition'
 
 type SectionId = 'business' | 'tax' | 'roles' | 'notifications' | 'security' | 'subscription' | 'feedback'
 
@@ -33,13 +34,13 @@ const ALL_SECTIONS: SectionConfig[] = [
 ]
 
 // Roles (no multi-user accounts to assign them to), Security (2FA/sessions are login constructs -
-// there's no password or refresh-token session in this edition, just a PIN), and Subscription
-// (no Paystack billing, no plan to change) are all meaningless with no login system at all.
+// there's no password or refresh-token session in either local edition, just a PIN), and
+// Subscription (no Paystack billing, no plan to change) are all meaningless with no login
+// system at all.
 const OFFLINE_EXCLUDED_SECTIONS = new Set<SectionId>(['roles', 'security', 'subscription'])
-const SECTIONS: SectionConfig[] =
-  import.meta.env.VITE_EDITION === 'offline'
-    ? ALL_SECTIONS.filter((s) => !OFFLINE_EXCLUDED_SECTIONS.has(s.id))
-    : ALL_SECTIONS
+const SECTIONS: SectionConfig[] = isLocalEdition
+  ? ALL_SECTIONS.filter((s) => !OFFLINE_EXCLUDED_SECTIONS.has(s.id))
+  : ALL_SECTIONS
 
 export function SettingsPage() {
   const [searchParams] = useSearchParams()
@@ -106,7 +107,7 @@ export function SettingsPage() {
           ) : activeId === 'notifications' ? (
             <div className="flex flex-col gap-4">
               <NotificationPreferencesSection />
-              {import.meta.env.VITE_EDITION === 'offline' && <PersonalRemindersSection />}
+              {isLocalEdition && <PersonalRemindersSection />}
             </div>
           ) : activeId === 'feedback' ? (
             <FeedbackForm />

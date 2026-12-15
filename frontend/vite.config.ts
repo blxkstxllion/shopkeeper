@@ -6,7 +6,7 @@ import { VitePWA } from 'vite-plugin-pwa'
 import path from 'node:path'
 
 // https://vite.dev/config/
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   plugins: [
     react(),
     tailwindcss(),
@@ -63,9 +63,34 @@ export default defineConfig({
     }),
   ],
   resolve: {
-    alias: {
-      '@': path.resolve(import.meta.dirname, './src'),
-    },
+    alias: [
+      // Android edition only: swaps every @/api/* import (and the offline-edition local
+      // api) for a local-SQLite-backed implementation with the identical signature/
+      // return shape, so feature components under src/features/ need zero changes - see
+      // the implementation plan's "api/*.ts swap mechanism" section. Listed before the
+      // general '@' alias below so the more specific pattern wins. @/api/feedback is
+      // deliberately excluded - it already branches on VITE_FEEDBACK_API_URL internally
+      // (same mechanism the desktop Offline Edition uses) to reach the hosted SaaS API
+      // directly, since there's no on-device way to send email either way.
+      ...(mode === 'android'
+        ? [
+            {
+              find: /^@\/offline-edition\/api$/,
+              replacement: path.resolve(import.meta.dirname, './src/offline-android/api/local-edition'),
+            },
+            {
+              find: /^@\/api\/(?!feedback$)(.*)$/,
+              replacement: path.resolve(import.meta.dirname, './src/offline-android/api/$1'),
+            },
+          ]
+        : []),
+      { find: '@', replacement: path.resolve(import.meta.dirname, './src') },
+    ],
+  },
+  // Required by @sqlite.org/sqlite-wasm's own Vite usage docs - its WASM/worker assets
+  // must not be pre-bundled by esbuild, which would break their internal URL resolution.
+  optimizeDeps: {
+    exclude: ['@sqlite.org/sqlite-wasm'],
   },
   server: {
     port: 5173,
@@ -83,4 +108,4 @@ export default defineConfig({
     setupFiles: ['./src/test/setup.ts'],
     globals: true,
   },
-})
+}))

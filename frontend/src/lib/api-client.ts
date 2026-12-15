@@ -1,5 +1,6 @@
 import axios, { AxiosError, type InternalAxiosRequestConfig } from 'axios'
 import { getAccessToken, setAccessToken } from './token-store'
+import { isLocalEdition } from '@/offline-android/runtime/isAndroidEdition'
 import type { ApiErrorPayload, AuthResult } from '@/types/auth'
 
 export class ApiError extends Error {
@@ -24,11 +25,15 @@ export function isNetworkError(err: unknown): boolean {
 
 export const apiClient = axios.create({
   baseURL: import.meta.env.VITE_API_BASE_URL,
-  // The Offline Edition's sidecar has no cookie-based refresh token at all (LocalAuthenticationHandler
-  // authenticates every request unconditionally - see its doc comment) and its CORS policy is a
-  // wide-open AllowAnyOrigin(), which the CORS spec forbids combining with a credentialed request.
-  // Sending withCredentials there would make the Tauri webview reject the response outright.
-  withCredentials: import.meta.env.VITE_EDITION !== 'offline', // send the httpOnly refresh-token cookie
+  // The desktop Offline Edition's sidecar has no cookie-based refresh token at all
+  // (LocalAuthenticationHandler authenticates every request unconditionally - see its doc
+  // comment) and its CORS policy is a wide-open AllowAnyOrigin(), which the CORS spec
+  // forbids combining with a credentialed request - sending withCredentials there would
+  // make the Tauri webview reject the response outright. The Android edition never
+  // issues a real HTTP request through this client at all (every @/api/* call is
+  // aliased to a local SQLite-backed implementation - see vite.config.ts), so this is
+  // inert there either way; excluded for the same underlying reason regardless.
+  withCredentials: !isLocalEdition, // send the httpOnly refresh-token cookie
 })
 
 apiClient.interceptors.request.use((config) => {
@@ -122,17 +127,18 @@ apiClient.interceptors.response.use(
     const originalRequest = error.config as RetryableConfig | undefined
     const isRefreshCall = originalRequest?.url?.includes('/auth/refresh')
 
-    // The Offline Edition has no refresh-token/cookie session at all (see withCredentials
-    // above) - a 401 there can only mean LocalApiTokenMiddleware rejected the request, which
-    // retrying via /auth/refresh can never fix. Worse than a no-op: refreshAuthSession's plain
-    // axios.post (not apiClient) never attaches X-Local-Api-Token either, so it was always
-    // getting its own 401 straight back from that same middleware - silently swallowing
-    // whatever the original error actually was behind a generic "unable to reach the server"
-    // message. Found via a real "Sales history won't load" report that this masked.
-    const isOffline = import.meta.env.VITE_EDITION === 'offline'
-
+    // Neither local edition has a refresh-token/cookie session at all (see withCredentials
+    // above) - a 401 on desktop can only mean LocalApiTokenMiddleware rejected the request,
+    // which retrying via /auth/refresh can never fix (worse than a no-op:
+    // refreshAuthSession's plain axios.post, not apiClient, never attaches
+    // X-Local-Api-Token either, so it was always getting its own 401 straight back from
+    // that same middleware - silently swallowing whatever the original error actually
+    // was behind a generic "unable to reach the server" message, found via a real "Sales
+    // history won't load" report that this masked). Android never reaches this
+    // interceptor for a real request at all (see withCredentials' comment above), so this
+    // is moot there either way.
     if (
-      !isOffline &&
+      !isLocalEdition &&
       error.response?.status === 401 &&
       originalRequest &&
       !originalRequest._retried &&

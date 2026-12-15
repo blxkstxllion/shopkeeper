@@ -1,7 +1,15 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import * as authApi from '@/api/auth'
 import type { User } from '@/types/auth'
-import * as localApi from './api'
+// Absolute specifier, not the relative './api' that'd otherwise be the natural choice
+// from within this same directory - vite.config.ts's android-mode alias only rewrites
+// the literal '@/offline-edition/api' specifier to the local-SQLite implementation, and
+// a relative import bypasses it entirely. Caught via a real device: './api' pulled in
+// the real HTTP-backed api.ts under the Android build, whose top-level
+// `VITE_API_BASE_URL.replace(...)` throws immediately (that env var is never set for
+// Android) - an uncaught exception during this context's own module evaluation, which
+// crashed the whole app to a blank white screen before React ever rendered anything.
+import * as localApi from '@/offline-edition/api'
 
 export type LocalAuthPhase = 'starting' | 'backend-unreachable' | 'needs-setup' | 'locked' | 'unlocked'
 
