@@ -11,12 +11,14 @@ using ShopKeeper.Domain.Enums;
 internal static class FeedbackEmailBody
 {
     public static (string Html, string Text) Build(
-        FeedbackType type, string message, string? contactEmail, string? businessContext, string source)
+        FeedbackType type, string message, string? contactEmail, string? businessContext, string source,
+        string? appVersion)
     {
         var encodedMessage = WebUtility.HtmlEncode(message).Replace("\n", "<br>");
         var html = $"""
             <p><strong>Type:</strong> {type}</p>
             <p><strong>Source:</strong> {WebUtility.HtmlEncode(source)}</p>
+            {(appVersion is null ? "" : $"<p><strong>App version:</strong> {WebUtility.HtmlEncode(appVersion)}</p>")}
             {(businessContext is null ? "" : $"<p><strong>From:</strong> {WebUtility.HtmlEncode(businessContext)}</p>")}
             {(contactEmail is null ? "" : $"<p><strong>Reply to:</strong> {WebUtility.HtmlEncode(contactEmail)}</p>")}
             <p>{encodedMessage}</p>
@@ -24,7 +26,7 @@ internal static class FeedbackEmailBody
         var text = $"""
             Type: {type}
             Source: {source}
-            {(businessContext is null ? "" : $"From: {businessContext}\n")}{(contactEmail is null ? "" : $"Reply to: {contactEmail}\n")}
+            {(appVersion is null ? "" : $"App version: {appVersion}\n")}{(businessContext is null ? "" : $"From: {businessContext}\n")}{(contactEmail is null ? "" : $"Reply to: {contactEmail}\n")}
             {message}
             """;
         return (html, text);

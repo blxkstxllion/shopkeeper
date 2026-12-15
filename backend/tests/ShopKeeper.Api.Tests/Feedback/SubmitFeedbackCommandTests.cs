@@ -24,7 +24,7 @@ public class SubmitFeedbackCommandTests : IDisposable
             CancellationToken.None);
 
         Assert.NotNull(emailSender.LastFeedback);
-        var (type, message, contactEmail, businessContext, source) = emailSender.LastFeedback.Value;
+        var (type, message, contactEmail, businessContext, source, _) = emailSender.LastFeedback.Value;
         Assert.Equal(FeedbackType.Bug, type);
         Assert.Equal("The receipt printer button does nothing.", message);
         Assert.Null(contactEmail);
@@ -45,12 +45,37 @@ public class SubmitFeedbackCommandTests : IDisposable
             CancellationToken.None);
 
         Assert.NotNull(emailSender.LastFeedback);
-        var (type, message, contactEmail, businessContext, source) = emailSender.LastFeedback.Value;
+        var (type, message, contactEmail, businessContext, source, _) = emailSender.LastFeedback.Value;
         Assert.Equal(FeedbackType.Suggestion, type);
         Assert.Equal("Add a dark mode toggle.", message);
         Assert.Equal("me@example.com", contactEmail);
         Assert.Null(businessContext);
         Assert.Equal("offline", source);
+    }
+
+    [Fact]
+    public async Task Handle_PassesAppVersionThroughToEmailSender()
+    {
+        var context = _db.CreateContext(new TestCurrentUserService());
+        var emailSender = new TestEmailSender();
+
+        await new SubmitFeedbackCommandHandler(context, new TestCurrentUserService(), emailSender).Handle(
+            new SubmitFeedbackCommand(FeedbackType.Bug, "Crashes on save.", null, "android", "1.2.0"),
+            CancellationToken.None);
+
+        Assert.Equal("1.2.0", emailSender.LastFeedback!.Value.AppVersion);
+    }
+
+    [Fact]
+    public async Task Handle_NoAppVersionSupplied_PassesNullThrough()
+    {
+        var context = _db.CreateContext(new TestCurrentUserService());
+        var emailSender = new TestEmailSender();
+
+        await new SubmitFeedbackCommandHandler(context, new TestCurrentUserService(), emailSender).Handle(
+            new SubmitFeedbackCommand(FeedbackType.Bug, "A valid message", null, "saas"), CancellationToken.None);
+
+        Assert.Null(emailSender.LastFeedback!.Value.AppVersion);
     }
 
     [Fact]
@@ -104,6 +129,21 @@ public class SubmitFeedbackCommandValidatorTests
     public void Validate_EmptySource_IsInvalid()
     {
         var result = _validator.Validate(new SubmitFeedbackCommand(FeedbackType.Bug, "A valid message", null, ""));
+        Assert.False(result.IsValid);
+    }
+
+    [Fact]
+    public void Validate_NoAppVersion_IsValid()
+    {
+        var result = _validator.Validate(new SubmitFeedbackCommand(FeedbackType.Bug, "A valid message", null, "saas"));
+        Assert.True(result.IsValid);
+    }
+
+    [Fact]
+    public void Validate_AppVersionOverMaxLength_IsInvalid()
+    {
+        var result = _validator.Validate(
+            new SubmitFeedbackCommand(FeedbackType.Bug, "A valid message", null, "offline", new string('1', 51)));
         Assert.False(result.IsValid);
     }
 }
