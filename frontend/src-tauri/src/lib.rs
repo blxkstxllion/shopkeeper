@@ -31,6 +31,18 @@ pub fn run() {
     // unlike the debug-only log plugin below - session persistence must work in release builds.
     .plugin(tauri_plugin_store::Builder::default().build());
 
+  // Platform-gated, not edition-gated like offline-sidecar below - this crate is only a
+  // dependency at all on Android (see Cargo.toml's target-specific dependency table), so it's
+  // simply not available to register on any other target.
+  #[cfg(target_os = "android")]
+  let builder = builder.plugin(tauri_plugin_barcode_scanner::init());
+
+  // Unlike barcode-scanner above, this crate is a real cross-platform dependency (see Cargo.toml)
+  // - gated here anyway because receipt printing is Android-only work right now, not because the
+  // crate couldn't register elsewhere.
+  #[cfg(target_os = "android")]
+  let builder = builder.plugin(tauri_plugin_thermal_printer::init());
+
   #[cfg(feature = "offline-sidecar")]
   let builder = builder
     .plugin(tauri_plugin_shell::init())

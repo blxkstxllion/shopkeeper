@@ -104,6 +104,19 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
+/* Android windowed barcode scanning (see PosPage.tsx) makes the whole WebView surface
+   transparent so the native camera preview shows through - that only works where every
+   DOM layer at a given pixel is transparent, not just the scan overlay itself. #root (the
+   entire app, opaque backgrounds everywhere) has to be hidden outright, not just covered,
+   while the portaled scan overlay is the only thing left rendered. */
+body.barcode-scanning {
+  background: transparent !important;
+}
+
+body.barcode-scanning #root {
+  display: none;
+}
+
 /* Ambient/decorative keyframes for the login page's animated brand panel - referenced via
    Tailwind arbitrary `animate-[name_duration_easing_iteration]` utilities rather than
    `@theme --animate-*` tokens, since these are one-page decorative motifs, not

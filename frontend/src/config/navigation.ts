@@ -14,6 +14,7 @@ import {
   History,
   type LucideIcon,
 } from 'lucide-react'
+import { isAndroidEdition, isLocalEdition } from '@/offline-android/runtime/isAndroidEdition'
 
 export interface NavItem {
   label: string
@@ -52,8 +53,17 @@ const allNavItems: NavItem[] = [
 // Filtered/relabeled here, once, so Sidebar/MobileBottomNav (which just render whatever this
 // exports) need zero edition-awareness of their own.
 const offlineExcludedPaths = new Set(['/app/employees', '/app/branches'])
-const isOffline = import.meta.env.VITE_EDITION === 'offline'
+
+// Desktop Offline Edition's local sidecar is the real backend (same MediatR pipeline, same
+// AuditLoggingBehavior - see tauri.offline.conf.json's "offline-sidecar" feature), so its audit
+// logs are genuinely populated. Android has no sidecar at all - its API layer is a from-scratch
+// WASM SQLite reimplementation that was deliberately never given a write side for this (see
+// offline-android/api/auditLogs.ts's doc comment: zero accountability value with one user on one
+// device), so the page would only ever show a permanently-empty state there. Android-only, not
+// folded into offlineExcludedPaths above, since that set hides things for both local editions.
+const androidExcludedPaths = new Set(['/app/audit-logs'])
 
 export const navItems: NavItem[] = allNavItems
-  .filter((item) => !isOffline || !offlineExcludedPaths.has(item.to))
-  .map((item) => (isOffline && item.to === '/app/ai' ? { ...item, label: 'Calculator', icon: Calculator } : item))
+  .filter((item) => !isLocalEdition || !offlineExcludedPaths.has(item.to))
+  .filter((item) => !isAndroidEdition || !androidExcludedPaths.has(item.to))
+  .map((item) => (isLocalEdition && item.to === '/app/ai' ? { ...item, label: 'Calculator', icon: Calculator } : item))

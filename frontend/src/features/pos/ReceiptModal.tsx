@@ -1,11 +1,47 @@
+import { useEffect, useState } from 'react'
 import { CheckCircle2, Printer, RefreshCw } from 'lucide-react'
+import { print_thermal_printer } from 'tauri-plugin-thermal-printer'
 import { Modal } from '@/components/ui/Modal'
 import { Button } from '@/components/ui/Button'
+import { Alert } from '@/components/ui/Alert'
 import { formatMoney, formatDateTime } from '@/lib/format'
+import { isAndroidEdition } from '@/offline-android/runtime/isAndroidEdition'
+import { getSelectedPrinter, type SavedPrinter } from './printerSettings'
+import { buildReceiptPrintJob } from './receiptPrintJob'
 import type { QueuedSale, Sale } from '@/types/sale'
 
 export function ReceiptModal({ sale, onClose }: { sale: Sale | QueuedSale | null; onClose: () => void }) {
+  const [selectedPrinter, setSelectedPrinter] = useState<SavedPrinter | null>(null)
+  const [printError, setPrintError] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (!isAndroidEdition) return
+    void getSelectedPrinter().then(setSelectedPrinter)
+  }, [])
+
   if (!sale) return null
+
+  // Desktop Offline Edition and SaaS keep window.print() (a real OS print dialog exists on
+  // both) - only Android needs a native path, since window.print() silently does nothing in
+  // its WebView (confirmed on a real device - no error, no dialog, just nothing). Falling
+  // through to that same silent no-op when no printer is selected yet would just reproduce the
+  // bug this exists to fix, so that case gets its own message instead.
+  async function handlePrint() {
+    if (!isAndroidEdition) {
+      window.print()
+      return
+    }
+    if (!selectedPrinter) {
+      setPrintError('No receipt printer set up yet - add one under Settings → Receipt printer.')
+      return
+    }
+    try {
+      setPrintError(null)
+      await print_thermal_printer(buildReceiptPrintJob(sale!, selectedPrinter.identifier))
+    } catch (err) {
+      setPrintError(err instanceof Error ? err.message : 'Print failed. Check the printer is on and in range.')
+    }
+  }
 
   const isQueued = 'queued' in sale
   const items = isQueued
@@ -84,8 +120,10 @@ export function ReceiptModal({ sale, onClose }: { sale: Sale | QueuedSale | null
           </div>
         </div>
 
+        {printError && <Alert tone="error">{printError}</Alert>}
+
         <div className="flex gap-2">
-          <Button variant="secondary" className="flex-1" onClick={() => window.print()}>
+          <Button variant="secondary" className="flex-1" onClick={() => void handlePrint()}>
             <Printer className="h-4 w-4" />
             Print
           </Button>

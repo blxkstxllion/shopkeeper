@@ -1,0 +1,19 @@
+{
+  "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
+  "productName": "My Shopkeeper",
+  "identifier": "com.omnifixlabs.shopkeeper",
+  "build": {
+    "beforeBuildCommand": "npm run build:android"
+  },
+  "app": {
+    "windows": [
+      {
+        "title": "My Shopkeeper"
+      }
+    ],
+    "security": {
+      "csp": null,
+      "capabilities": ["default", "android-offline"]
+    }
+  }
+}

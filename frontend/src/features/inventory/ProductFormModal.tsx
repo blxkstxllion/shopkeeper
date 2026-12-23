@@ -273,7 +273,12 @@ export function ProductFormModal({
           </FormField>
         </div>
 
-        <div className="grid grid-cols-2 gap-3">
+        {/* Stacks below sm: - unlike the other 2-col rows in this form, Category's select shares
+            its half-width cell with a "+ New" button, and the half-width-plus-button combo
+            doesn't leave enough room for a real category name to render without the native
+            <select> truncating it to one or two characters at phone width (confirmed on a real
+            Android device: "No category" rendered as just "N"). */}
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <FormField label="Barcode (optional)" htmlFor="barcode">
             <Input id="barcode" {...register('barcode')} />
           </FormField>

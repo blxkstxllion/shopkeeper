@@ -1,3 +1,5 @@
+import { isLocalEdition } from '@/offline-android/runtime/isAndroidEdition'
+
 export interface TourStep {
   id: string
   /** CSS selector for the element to spotlight, or null for a centered, targetless step. */
@@ -37,10 +39,10 @@ export const tourSteps: TourStep[] = [
     title: 'Reports',
     body: 'Dig into profit, expenses, and inventory trends whenever you need to.',
   },
-  // The Offline Edition shows SmartCalculatorPage at this same nav spot, not AdvisorPage (see
+  // Both local editions show SmartCalculatorPage at this same nav spot, not AdvisorPage (see
   // OfflineAppRouter) - "ask in plain language" would be actively wrong there, it's buttons and
   // number inputs, not a chat box.
-  import.meta.env.VITE_EDITION === 'offline'
+  isLocalEdition
     ? {
         id: 'ai',
         target: '[data-tour="nav-ai"]',

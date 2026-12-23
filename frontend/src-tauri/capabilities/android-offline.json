@@ -1,0 +1,17 @@
+{
+  "$schema": "../gen/schemas/android-schema.json",
+  "identifier": "android-offline",
+  "description": "Offline Android Edition only - no sidecar process exists on this platform (Tauri can't spawn one on mobile at all), so unlike capabilities/offline.json this grants no shell:allow-execute. Everything runs in-process in the WebView against a local WASM SQLite database; the only OS-level permission this edition actually needs is posting reminder notifications. Not in the main tauri.conf.json's security.capabilities allow-list, so the SaaS Android build never gets this file even though it's present in this shared src-tauri project - see tauri.offline-android.conf.json, which must be passed explicitly via --config (this filename is deliberately NOT tauri.android.conf.json, which Tauri auto-merges into every Android build regardless of --config).",
+  "platforms": ["android"],
+  "windows": ["main"],
+  "permissions": [
+    "notification:default",
+    "barcode-scanner:allow-scan",
+    "barcode-scanner:allow-cancel",
+    "barcode-scanner:allow-check-permissions",
+    "barcode-scanner:allow-request-permissions",
+    "thermal-printer:allow-list-thermal-printers",
+    "thermal-printer:allow-print-thermal-printer",
+    "thermal-printer:allow-test-thermal-printer"
+  ]
+}

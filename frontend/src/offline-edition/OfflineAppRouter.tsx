@@ -1,3 +1,4 @@
+import { useEffect } from 'react'
 import { Navigate, Route, Routes } from 'react-router-dom'
 import { AppLayout } from '@/layouts/AppLayout'
 import { DashboardPage } from '@/features/dashboard/DashboardPage'
@@ -22,6 +23,7 @@ import { SplashScreen } from './SplashScreen'
 import { SetupWizardPage } from './SetupWizardPage'
 import { PinLockScreen } from './PinLockScreen'
 import { ReminderToastWatcher } from './ReminderToastWatcher'
+import { isAndroidEdition } from '@/offline-android/runtime/isAndroidEdition'
 
 /**
  * No login, no JWT, no /register|/forgot-password|/reset-password|/accept-invite|/join|
@@ -34,8 +36,44 @@ import { ReminderToastWatcher } from './ReminderToastWatcher'
  * config/navigation.ts) since there's nothing unsafe about reaching them, just nothing useful
  * to do there with a single owner, no team, and one branch.
  */
+/** 15-minute poll for due personal reminders / the daily restock nudge - the TS/client-
+ * side analog of OfflineReminderRunner.cs's BackgroundService loop, which has nothing to
+ * run inside a WebView (there's no hosted-service concept here). Desktop's real sidecar
+ * process still runs the actual OfflineReminderRunner, so this only applies to Android.
+ * The `import.meta.env.VITE_EDITION === 'android'` check is written inline at the
+ * dynamic-import call site - exactly like api-client.ts's localApiToken import -
+ * because Vite's env-var replacement only lets Rollup dead-code-eliminate the import
+ * when the literal comparison is in the same expression; routing it through an
+ * imported boolean constant (as a first attempt here did) left the ~900KB WASM-SQLite
+ * chunk reachable - and therefore still emitted - in the SaaS/desktop build output,
+ * caught by directly inspecting `npm run build`'s dist/assets rather than assuming the
+ * indirection was equivalent. Runs unconditionally (not gated on auth phase) - matching
+ * the real BackgroundService, which keeps ticking whether the PIN screen is showing or
+ * not. */
+function useAndroidReminderRunner() {
+  useEffect(() => {
+    if (import.meta.env.VITE_EDITION !== 'android') return
+
+    let cancelled = false
+    let intervalId: ReturnType<typeof setInterval> | undefined
+
+    void (async () => {
+      const { runDueReminders } = await import('@/offline-android/runtime/reminderRunner')
+      if (cancelled) return
+      void runDueReminders()
+      intervalId = setInterval(() => void runDueReminders(), 15 * 60 * 1000)
+    })()
+
+    return () => {
+      cancelled = true
+      if (intervalId) clearInterval(intervalId)
+    }
+  }, [])
+}
+
 export function OfflineAppRouter() {
   const { phase } = useLocalAuth()
+  useAndroidReminderRunner()
 
   if (phase === 'starting' || phase === 'backend-unreachable') return <SplashScreen />
   if (phase === 'needs-setup') return <SetupWizardPage />
@@ -49,7 +87,13 @@ export function OfflineAppRouter() {
           AppLayout's (reused unmodified) TopNav renders OfflineStatusIndicator, which also
           calls useOfflineSync() unconditionally. */}
       <OfflineSyncProvider>
-        <ReminderToastWatcher />
+        {/* Desktop-only counterpart to useAndroidReminderRunner above: it calls
+            @tauri-apps/plugin-notification's isPermissionGranted(), which reads
+            window.Notification.permission - present in desktop's WebView2 but not
+            implemented at all in Android's WebView, where it throws an uncaught
+            TypeError on every mount. Android already gets its reminders delivered via
+            the native path useAndroidReminderRunner starts instead. */}
+        {!isAndroidEdition && <ReminderToastWatcher />}
         <Routes>
           <Route path="/" element={<Navigate to="/app" replace />} />
           <Route element={<AppLayout />}>

@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/Button'
 import { Alert } from '@/components/ui/Alert'
 import { Skeleton } from '@/components/ui/Skeleton'
 import { ApiError } from '@/lib/api-client'
+import { isLocalEdition } from '@/offline-android/runtime/isAndroidEdition'
 import type { NotificationPreferences } from '@/types/notification'
 
 export function NotificationPreferencesSection() {
@@ -92,7 +93,7 @@ export function NotificationPreferencesSection() {
           </span>
         </label>
 
-        {import.meta.env.VITE_EDITION === 'offline' && (
+        {isLocalEdition && (
           <>
             <label className="flex items-start gap-2 text-sm text-slate-700 dark:text-slate-300">
               <input

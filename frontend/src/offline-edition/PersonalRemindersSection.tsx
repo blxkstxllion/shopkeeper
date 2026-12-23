@@ -1,7 +1,9 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Trash2 } from 'lucide-react'
-import { createPersonalReminder, deletePersonalReminder, getPersonalReminders } from './api'
+// Absolute specifier - see LocalAuthContext.tsx's identical import for why the relative
+// './api' form must never be used here (it bypasses the Android build's api alias).
+import { createPersonalReminder, deletePersonalReminder, getPersonalReminders } from '@/offline-edition/api'
 import { Card } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
 import { Input, FormField } from '@/components/ui/Input'

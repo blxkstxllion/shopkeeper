@@ -13,7 +13,7 @@ public class TestEmailSender : IEmailSender
 
     public (string ToEmail, string BusinessName, byte[] Attachment, string AttachmentFileName, string ContentType)? LastReportEmail { get; private set; }
 
-    public (FeedbackType Type, string Message, string? ContactEmail, string? BusinessContext, string Source)? LastFeedback { get; private set; }
+    public (FeedbackType Type, string Message, string? ContactEmail, string? BusinessContext, string Source, string? AppVersion)? LastFeedback { get; private set; }
 
     public Task SendEmailVerificationAsync(string toEmail, string firstName, string verificationToken, CancellationToken ct = default)
     {
@@ -41,9 +41,9 @@ public class TestEmailSender : IEmailSender
 
     public Task SendFeedbackAsync(
         FeedbackType type, string message, string? contactEmail, string? businessContext, string source,
-        CancellationToken ct = default)
+        string? appVersion, CancellationToken ct = default)
     {
-        LastFeedback = (type, message, contactEmail, businessContext, source);
+        LastFeedback = (type, message, contactEmail, businessContext, source, appVersion);
         return Task.CompletedTask;
     }
 }

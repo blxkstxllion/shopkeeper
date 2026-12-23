@@ -31,5 +31,5 @@ public interface IEmailSender
     /// so businessContext is only ever populated when the caller happened to carry a valid JWT.</summary>
     Task SendFeedbackAsync(
         FeedbackType type, string message, string? contactEmail, string? businessContext, string source,
-        CancellationToken ct = default);
+        string? appVersion, CancellationToken ct = default);
 }

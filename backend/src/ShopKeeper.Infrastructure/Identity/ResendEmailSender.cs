@@ -98,7 +98,7 @@ public class ResendEmailSender(HttpClient httpClient, IOptions<EmailSettings> op
 
     public Task SendFeedbackAsync(
         FeedbackType type, string message, string? contactEmail, string? businessContext, string source,
-        CancellationToken ct = default)
+        string? appVersion, CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(_settings.FeedbackRecipientEmail))
         {
@@ -110,7 +110,7 @@ public class ResendEmailSender(HttpClient httpClient, IOptions<EmailSettings> op
         return SendAsync(
             _settings.FeedbackRecipientEmail,
             $"[Feedback] {type}: The Shop Keeper",
-            FeedbackEmailBody.Build(type, message, contactEmail, businessContext, source),
+            FeedbackEmailBody.Build(type, message, contactEmail, businessContext, source, appVersion),
             ct);
     }
 

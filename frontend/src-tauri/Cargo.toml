@@ -38,6 +38,22 @@ tauri-plugin-shell = "2"
 # build's schema validation to pass, even though only the Offline Edition ever actually registers
 # the plugin or sends a real OS toast (see lib.rs).
 tauri-plugin-notification = "2"
+# Unconditional like shell/notification above - unlike tauri-plugin-barcode-scanner below, this
+# crate genuinely compiles on every desktop target too (its own docs list Linux/macOS/Windows as
+# fully supported, just without Bluetooth transport there). Registration stays scoped to Android
+# in lib.rs regardless, since receipt printing is Android-only work right now - this dependency
+# being compile-able everywhere doesn't mean it's wired up everywhere.
+tauri-plugin-thermal-printer = "2.0"
+
+# Unlike tauri-plugin-shell/notification above, this crate only supports Android/iOS at all - it
+# has no Windows/desktop implementation to even compile, so it can't be an unconditional
+# dependency the way those are. Scoped to the one platform this repo ever builds for mobile
+# (Android), so it's simply absent from the SaaS/Offline Windows builds - capabilities/
+# android-offline.json (where its permissions live) is itself never loaded there either (see that
+# file's own comment), so there's no schema-validation gap to worry about, unlike the
+# shell/notification case.
+[target.'cfg(target_os = "android")'.dependencies]
+tauri-plugin-barcode-scanner = "2"
 
 [features]
 # Registers tauri-plugin-shell and spawns the bundled .NET backend as a child process (see

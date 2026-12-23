@@ -11,12 +11,15 @@ import { OfflineSyncProvider } from '@/offline/OfflineSyncContext'
 import { IdleLogoutGuard } from '@/components/IdleLogoutGuard'
 import { LocalAuthProvider } from '@/offline-edition/LocalAuthContext'
 import { OfflineAppRouter } from '@/offline-edition/OfflineAppRouter'
+import { isLocalEdition } from '@/offline-android/runtime/isAndroidEdition'
+import { flushPendingFeedback } from '@/api/feedback'
 
-const IS_OFFLINE_EDITION = import.meta.env.VITE_EDITION === 'offline'
-// Both are Tauri desktop builds that ship current code to disk on every install - see the SW
-// disable hook's own comment below for why that makes the PWA service worker pure risk, no
-// benefit, in either one.
-const IS_DESKTOP_APP = import.meta.env.MODE === 'tauri' || IS_OFFLINE_EDITION
+// Desktop Tauri, desktop Offline Edition, and the Android offline edition are all
+// Tauri-packaged native apps that ship current code to disk on every install - see the
+// SW disable hook's own comment below for why that makes the PWA service worker pure
+// risk, no benefit, in any of them.
+const IS_LOCAL_EDITION = isLocalEdition
+const IS_NATIVE_APP = import.meta.env.MODE === 'tauri' || IS_LOCAL_EDITION
 
 /**
  * The Tauri desktop build already ships current code to disk on every install, so
@@ -28,7 +31,7 @@ const IS_DESKTOP_APP = import.meta.env.MODE === 'tauri' || IS_OFFLINE_EDITION
  */
 function useDisableServiceWorkerInDesktopApp() {
   useEffect(() => {
-    if (!IS_DESKTOP_APP || !('serviceWorker' in navigator)) return
+    if (!IS_NATIVE_APP || !('serviceWorker' in navigator)) return
     navigator.serviceWorker.getRegistrations().then((registrations) => {
       for (const registration of registrations) registration.unregister()
     })
@@ -68,14 +71,31 @@ function OfflineAppTree() {
   )
 }
 
+/** Runs for every edition (SaaS, Offline, Android) - a report saved while offline (see
+ * api/feedback.ts's submitFeedback) must go out on its own once connectivity returns, without
+ * the user having to revisit Settings. The mount-time call covers "was offline, app got closed,
+ * reopened already online" - no `online` event fires for that case since the app never
+ * transitioned from offline to online while running. */
+function useFlushPendingFeedbackOnReconnect() {
+  useEffect(() => {
+    void flushPendingFeedback()
+    function handleOnline() {
+      void flushPendingFeedback()
+    }
+    window.addEventListener('online', handleOnline)
+    return () => window.removeEventListener('online', handleOnline)
+  }, [])
+}
+
 export default function App() {
   useDisableServiceWorkerInDesktopApp()
+  useFlushPendingFeedbackOnReconnect()
 
   return (
     <ThemeProvider>
       <QueryClientProvider client={queryClient}>
-        <BrowserRouter>{IS_OFFLINE_EDITION ? <OfflineAppTree /> : <SaasAppTree />}</BrowserRouter>
-        {!IS_DESKTOP_APP && <UpdateAvailableBanner />}
+        <BrowserRouter>{IS_LOCAL_EDITION ? <OfflineAppTree /> : <SaasAppTree />}</BrowserRouter>
+        {!IS_NATIVE_APP && <UpdateAvailableBanner />}
         {import.meta.env.DEV && <ReactQueryDevtools initialIsOpen={false} />}
       </QueryClientProvider>
     </ThemeProvider>

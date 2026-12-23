@@ -45,7 +45,7 @@ export function ProductGrid({
             type="button"
             disabled={outOfStock}
             onClick={() => onSelect(p)}
-            className="flex flex-col items-start gap-2 rounded-xl border border-slate-200 bg-white p-3 text-left transition-colors hover:border-primary-400 hover:shadow-sm disabled:cursor-not-allowed disabled:opacity-40 dark:border-slate-700 dark:bg-slate-900"
+            className="flex flex-col items-start gap-2 rounded-xl border border-slate-200 bg-white p-3 text-left transition-colors hover:border-primary-400 hover:shadow-sm active:scale-95 transition-transform duration-100 disabled:cursor-not-allowed disabled:opacity-40 dark:border-slate-700 dark:bg-slate-900"
           >
             <div className="flex h-16 w-full items-center justify-center rounded-lg bg-slate-100 text-slate-300 dark:bg-slate-800">
               <OfflineImage

@@ -11,7 +11,8 @@ using ShopKeeper.Domain.Enums;
 /// below only when the caller happens to carry a valid JWT (a logged-in SaaS user) - Source is a
 /// client-supplied label ("saas"/"offline") purely for the operator reading the resulting email,
 /// not a security-relevant value.</summary>
-public record SubmitFeedbackCommand(FeedbackType Type, string Message, string? ContactEmail, string Source) : IRequest;
+public record SubmitFeedbackCommand(
+    FeedbackType Type, string Message, string? ContactEmail, string Source, string? AppVersion = null) : IRequest;
 
 public class SubmitFeedbackCommandValidator : AbstractValidator<SubmitFeedbackCommand>
 {
@@ -20,6 +21,9 @@ public class SubmitFeedbackCommandValidator : AbstractValidator<SubmitFeedbackCo
         RuleFor(x => x.Message).NotEmpty().MaximumLength(2000);
         RuleFor(x => x.ContactEmail).EmailAddress().When(x => !string.IsNullOrWhiteSpace(x.ContactEmail));
         RuleFor(x => x.Source).NotEmpty().MaximumLength(50);
+        // Null for the SaaS web app (continuously deployed, no single "version" to report) -
+        // only populated by the Tauri-shelled editions, which is why this is optional.
+        RuleFor(x => x.AppVersion).MaximumLength(50);
     }
 }
 
@@ -45,6 +49,7 @@ public class SubmitFeedbackCommandHandler(IAppDbContext db, ICurrentUserService 
         }
 
         await emailSender.SendFeedbackAsync(
-            request.Type, request.Message.Trim(), request.ContactEmail, businessContext, request.Source, cancellationToken);
+            request.Type, request.Message.Trim(), request.ContactEmail, businessContext, request.Source,
+            request.AppVersion, cancellationToken);
     }
 }

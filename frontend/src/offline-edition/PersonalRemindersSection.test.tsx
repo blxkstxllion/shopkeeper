@@ -3,12 +3,15 @@ import { render, screen, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { PersonalRemindersSection } from './PersonalRemindersSection'
-import * as remindersApi from './api'
+import * as remindersApi from '@/offline-edition/api'
 
 // Explicit factory, not the bare automock form - automocking still imports the real module to
 // introspect its shape, which runs api.ts's top-level `import.meta.env.VITE_API_BASE_URL.replace`
-// and throws under the test environment, where that env var is never set.
-vi.mock('./api', () => ({
+// and throws under the test environment, where that env var is never set. Mocked by the same
+// absolute specifier the component now imports (see PersonalRemindersSection.tsx's own comment
+// on why the relative './api' form must never be used) - vi.mock intercepts by specifier, so
+// this must match exactly.
+vi.mock('@/offline-edition/api', () => ({
   getPersonalReminders: vi.fn(),
   createPersonalReminder: vi.fn(),
   deletePersonalReminder: vi.fn(),

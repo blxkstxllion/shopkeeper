@@ -32,7 +32,7 @@ describe('FeedbackForm', () => {
   })
 
   it('defaults to Bug and submits the selected type, trimmed message, and optional contact email', async () => {
-    vi.mocked(feedbackApi.submitFeedback).mockResolvedValue(undefined)
+    vi.mocked(feedbackApi.submitFeedback).mockResolvedValue('sent')
     renderForm()
 
     await userEvent.click(screen.getByRole('button', { name: 'Suggest something' }))
@@ -42,6 +42,18 @@ describe('FeedbackForm', () => {
 
     expect(feedbackApi.submitFeedback).toHaveBeenCalledWith('Suggestion', 'Add a dark mode', 'me@example.com')
     expect(await screen.findByText("Thanks - we've got it.")).toBeInTheDocument()
+  })
+
+  it('shows a different message when offline saves the report for later instead of sending it', async () => {
+    vi.mocked(feedbackApi.submitFeedback).mockResolvedValue('queued')
+    renderForm()
+
+    await userEvent.type(screen.getByLabelText("What's going on?"), 'Something broke')
+    await userEvent.click(screen.getByRole('button', { name: 'Send' }))
+
+    expect(
+      await screen.findByText("Saved - no internet right now, but we'll send it the moment you're back online."),
+    ).toBeInTheDocument()
   })
 
   it('shows a fallback error message when submission fails', async () => {
