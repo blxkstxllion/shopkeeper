@@ -60,6 +60,14 @@ export function formatMoney(amount: number): string {
   }
 }
 
+/** Plain "GHS 30.00" - never the locale currency symbol (formatMoney's "GH₵30.00") that
+ * Intl.NumberFormat produces for the real currency style. A thermal printer's code page has no
+ * guarantee of supporting an arbitrary currency glyph (₵, ₦, etc.) the way a screen font does -
+ * this is for output that has to survive on actual paper, not read nicely on screen. */
+export function formatMoneyAscii(amount: number): string {
+  return `${activeCurrencyCode} ${amount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+}
+
 export function formatDateTime(iso: string): string {
   return new Date(iso).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' })
 }

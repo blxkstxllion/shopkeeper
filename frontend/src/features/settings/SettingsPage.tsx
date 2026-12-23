@@ -1,6 +1,16 @@
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { Store, Percent, ShieldCheck, Users, Bell, CreditCard, MessageSquareText, type LucideIcon } from 'lucide-react'
+import {
+  Store,
+  Percent,
+  ShieldCheck,
+  Users,
+  Bell,
+  CreditCard,
+  MessageSquareText,
+  Printer,
+  type LucideIcon,
+} from 'lucide-react'
 import { BusinessProfileSection } from './BusinessProfileSection'
 import { TaxSettingsSection } from './TaxSettingsSection'
 import { TwoFactorSection } from './TwoFactorSection'
@@ -8,11 +18,12 @@ import { SessionsSection } from './SessionsSection'
 import { PlanBillingSection } from './PlanBillingSection'
 import { RolesSection } from './RolesSection'
 import { NotificationPreferencesSection } from './NotificationPreferencesSection'
+import { ReceiptPrinterSection } from './ReceiptPrinterSection'
 import { PersonalRemindersSection } from '@/offline-edition/PersonalRemindersSection'
 import { FeedbackForm } from '@/features/feedback/FeedbackForm'
-import { isLocalEdition } from '@/offline-android/runtime/isAndroidEdition'
+import { isAndroidEdition, isLocalEdition } from '@/offline-android/runtime/isAndroidEdition'
 
-type SectionId = 'business' | 'tax' | 'roles' | 'notifications' | 'security' | 'subscription' | 'feedback'
+type SectionId = 'business' | 'tax' | 'roles' | 'notifications' | 'security' | 'subscription' | 'feedback' | 'printer'
 
 interface SectionConfig {
   id: SectionId
@@ -31,6 +42,11 @@ const ALL_SECTIONS: SectionConfig[] = [
   // the one thing that edition's users need *more*, not less, since there's no account/support
   // channel of any kind otherwise reachable from the app.
   { id: 'feedback', label: 'Feedback', icon: MessageSquareText },
+  // Desktop Offline Edition keeps window.print() (a real OS print dialog exists there) - this is
+  // Android-only, where window.print() does nothing at all, hence the separate filter below
+  // rather than folding 'printer' into OFFLINE_EXCLUDED_SECTIONS (which is keyed on "not a local
+  // edition", not "specifically Android").
+  { id: 'printer', label: 'Receipt printer', icon: Printer },
 ]
 
 // Roles (no multi-user accounts to assign them to), Security (2FA/sessions are login constructs -
@@ -38,9 +54,9 @@ const ALL_SECTIONS: SectionConfig[] = [
 // Subscription (no Paystack billing, no plan to change) are all meaningless with no login
 // system at all.
 const OFFLINE_EXCLUDED_SECTIONS = new Set<SectionId>(['roles', 'security', 'subscription'])
-const SECTIONS: SectionConfig[] = isLocalEdition
-  ? ALL_SECTIONS.filter((s) => !OFFLINE_EXCLUDED_SECTIONS.has(s.id))
-  : ALL_SECTIONS
+const SECTIONS: SectionConfig[] = (
+  isLocalEdition ? ALL_SECTIONS.filter((s) => !OFFLINE_EXCLUDED_SECTIONS.has(s.id)) : ALL_SECTIONS
+).filter((s) => s.id !== 'printer' || isAndroidEdition)
 
 export function SettingsPage() {
   const [searchParams] = useSearchParams()
@@ -111,6 +127,8 @@ export function SettingsPage() {
             </div>
           ) : activeId === 'feedback' ? (
             <FeedbackForm />
+          ) : activeId === 'printer' ? (
+            <ReceiptPrinterSection />
           ) : null}
         </div>
       </div>
