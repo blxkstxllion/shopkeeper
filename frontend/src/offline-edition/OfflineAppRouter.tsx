@@ -23,6 +23,7 @@ import { SplashScreen } from './SplashScreen'
 import { SetupWizardPage } from './SetupWizardPage'
 import { PinLockScreen } from './PinLockScreen'
 import { ReminderToastWatcher } from './ReminderToastWatcher'
+import { isAndroidEdition } from '@/offline-android/runtime/isAndroidEdition'
 
 /**
  * No login, no JWT, no /register|/forgot-password|/reset-password|/accept-invite|/join|
@@ -86,7 +87,13 @@ export function OfflineAppRouter() {
           AppLayout's (reused unmodified) TopNav renders OfflineStatusIndicator, which also
           calls useOfflineSync() unconditionally. */}
       <OfflineSyncProvider>
-        <ReminderToastWatcher />
+        {/* Desktop-only counterpart to useAndroidReminderRunner above: it calls
+            @tauri-apps/plugin-notification's isPermissionGranted(), which reads
+            window.Notification.permission - present in desktop's WebView2 but not
+            implemented at all in Android's WebView, where it throws an uncaught
+            TypeError on every mount. Android already gets its reminders delivered via
+            the native path useAndroidReminderRunner starts instead. */}
+        {!isAndroidEdition && <ReminderToastWatcher />}
         <Routes>
           <Route path="/" element={<Navigate to="/app" replace />} />
           <Route element={<AppLayout />}>
