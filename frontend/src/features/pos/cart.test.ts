@@ -1,5 +1,21 @@
 import { describe, expect, it } from 'vitest'
-import { calculateSaleTotal } from './cart'
+import { calculateSaleTotal, resolveScannedProduct, undoAdd, type CartLine } from './cart'
+import type { SellableProduct } from '@/types/sale'
+
+function product(overrides: Partial<SellableProduct> = {}): SellableProduct {
+  return {
+    productId: 'p1',
+    name: 'RiceBag',
+    sku: 'RICE-5KG',
+    barcode: null,
+    imageUrl: null,
+    categoryId: null,
+    sellingPrice: 30,
+    trackInventory: true,
+    quantityOnHand: 10,
+    ...overrides,
+  }
+}
 
 describe('calculateSaleTotal', () => {
   it('returns the taxable amount unchanged when tax is not enabled', () => {
@@ -42,5 +58,57 @@ describe('calculateSaleTotal', () => {
       taxAmount: 0,
       total: 150,
     })
+  })
+})
+
+describe('undoAdd', () => {
+  it('removes the line entirely when the tap being undone was a fresh add', () => {
+    const lines: CartLine[] = [{ product: product(), quantity: 1, discountAmount: 0 }]
+    expect(undoAdd(lines, 'p1', true)).toEqual([])
+  })
+
+  it('decrements by exactly 1 when the tap being undone was an increment of an existing line', () => {
+    const lines: CartLine[] = [{ product: product(), quantity: 3, discountAmount: 0 }]
+    expect(undoAdd(lines, 'p1', false)).toEqual([{ product: product(), quantity: 2, discountAmount: 0 }])
+  })
+
+  it('leaves other lines untouched', () => {
+    const lines: CartLine[] = [
+      { product: product({ productId: 'p1' }), quantity: 2, discountAmount: 0 },
+      { product: product({ productId: 'p2', name: 'Sugar1kg' }), quantity: 1, discountAmount: 0 },
+    ]
+    const result = undoAdd(lines, 'p1', false)
+    expect(result).toEqual([
+      { product: product({ productId: 'p1' }), quantity: 1, discountAmount: 0 },
+      { product: product({ productId: 'p2', name: 'Sugar1kg' }), quantity: 1, discountAmount: 0 },
+    ])
+  })
+})
+
+describe('resolveScannedProduct', () => {
+  it('returns the product when exactly one has a matching barcode', () => {
+    const products = [product({ productId: 'p1', barcode: '6001234567890' })]
+    expect(resolveScannedProduct(products, '6001234567890')).toEqual(products[0])
+  })
+
+  it('returns null when nothing matches', () => {
+    const products = [product({ productId: 'p1', barcode: '6001234567890' })]
+    expect(resolveScannedProduct(products, '0000000000000')).toBeNull()
+  })
+
+  it('returns null when more than one product has the same barcode, rather than guessing', () => {
+    const products = [
+      product({ productId: 'p1', barcode: '6001234567890' }),
+      product({ productId: 'p2', barcode: '6001234567890' }),
+    ]
+    expect(resolveScannedProduct(products, '6001234567890')).toBeNull()
+  })
+
+  it('ignores a substring text-search match that is not an exact barcode match', () => {
+    // The products passed in already came from a fuzzy text search (name/SKU/barcode
+    // .includes(term)) - this guards against that search returning something whose barcode
+    // merely *contains* the scanned code rather than equaling it.
+    const products = [product({ productId: 'p1', barcode: '96001234567890' })]
+    expect(resolveScannedProduct(products, '6001234567890')).toBeNull()
   })
 })

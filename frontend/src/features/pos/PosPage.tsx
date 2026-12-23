@@ -1,11 +1,20 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { useQuery } from '@tanstack/react-query'
-import { Search, ShoppingCart } from 'lucide-react'
+import { Search, ScanLine, ShoppingCart, X } from 'lucide-react'
+import {
+  scan,
+  cancel as cancelScan,
+  Format,
+  checkPermissions as checkCameraPermissions,
+  requestPermissions as requestCameraPermissions,
+} from '@tauri-apps/plugin-barcode-scanner'
 import { getSellableProducts } from '@/api/sales'
 import { getProductCategories } from '@/api/products'
 import { useActiveBranch } from '@/hooks/useActiveBranch'
 import { useOnlineStatus } from '@/hooks/useOnlineStatus'
 import { useAuth } from '@/contexts/AuthContext'
+import { isAndroidEdition } from '@/offline-android/runtime/isAndroidEdition'
 import {
   cacheCatalog,
   cacheCategories,
@@ -22,7 +31,11 @@ import { ProductGrid } from './ProductGrid'
 import { CartPanel } from './CartPanel'
 import { CheckoutModal } from './CheckoutModal'
 import { ReceiptModal } from './ReceiptModal'
-import { cartLineDiscountTotal, cartSubtotal, type CartLine } from './cart'
+import { AddedToast } from './AddedToast'
+import { cartLineDiscountTotal, cartSubtotal, resolveScannedProduct, undoAdd, type CartLine } from './cart'
+
+const ADDED_TOAST_DURATION_MS = 3000
+const BARCODE_FORMATS = [Format.EAN13, Format.EAN8, Format.UPC_A, Format.UPC_E, Format.Code128]
 
 export function PosPage() {
   const { branch, isLoading: isBranchLoading } = useActiveBranch()
@@ -38,6 +51,30 @@ export function PosPage() {
   // Below md:, the sidebar CartPanel is hidden entirely (see the `hidden ... md:block` Card
   // below) - this is the only way to reach the cart/checkout on a phone.
   const [isMobileCartOpen, setIsMobileCartOpen] = useState(false)
+  // token lets a second tap replace the toast/timer for an earlier one cleanly, so Undo always
+  // reverses only the most recent tap (see AddedToast.tsx's own doc comment for why this exists
+  // instead of a blocking confirm-before-add dialog).
+  const [lastAdd, setLastAdd] = useState<{
+    productId: string
+    productName: string
+    wasNewLine: boolean
+    token: number
+  } | null>(null)
+  const addTokenRef = useRef(0)
+  // Set right after a successful scan, cleared once the resulting `products` query has been
+  // checked for an auto-select match (or the user changes `search` themselves before that
+  // happens) - distinguishes "this search came from a scan, act on it immediately" from an
+  // ordinary typed search, which should only ever filter the grid, never auto-add anything.
+  const [scannedCode, setScannedCode] = useState<string | null>(null)
+  // Drives both the portal overlay below and the `body.barcode-scanning` CSS class (see
+  // index.css) that hides the rest of the app so the windowed camera preview has nothing
+  // opaque left to show through except the overlay's own deliberately-empty top strip.
+  const [isScanning, setIsScanning] = useState(false)
+
+  useEffect(() => {
+    document.body.classList.toggle('barcode-scanning', isScanning)
+    return () => document.body.classList.remove('barcode-scanning')
+  }, [isScanning])
 
   const { data: categories } = useQuery({
     queryKey: ['product-categories'],
@@ -89,15 +126,89 @@ export function PosPage() {
     networkMode: 'always',
   })
 
+  // Reacts to the query this same scan triggered (by setting `search`) resolving - a typed
+  // search never sets scannedCode, so this never fires for ordinary typing, only for a scan.
+  useEffect(() => {
+    if (!scannedCode || isLoading) return
+    if (search !== scannedCode) {
+      setScannedCode(null) // the user changed the search box before the scan's query resolved
+      return
+    }
+    const match = resolveScannedProduct(products ?? [], scannedCode)
+    if (match) {
+      handleSelectProduct(match)
+      setSearch('')
+    }
+    setScannedCode(null)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [products, isLoading, scannedCode, search])
+
+  async function handleScanBarcode() {
+    const granted = (await checkCameraPermissions()) === 'granted' || (await requestCameraPermissions()) === 'granted'
+    if (!granted) return
+
+    setIsScanning(true)
+    try {
+      // windowed: true keeps this in the same webview (transparent, camera behind it) instead
+      // of a separate full-screen native view - see index.css for why that's the only way to
+      // make the product list stay visible below it, and the only way a Cancel button can work
+      // at all (the full-screen native view had no reachable UI to dismiss it from).
+      const result = await scan({ windowed: true, formats: BARCODE_FORMATS })
+      setSearch(result.content)
+      setScannedCode(result.content)
+    } catch {
+      // Cancelled by the user, or the camera failed to open - nothing to recover, the search
+      // box just stays whatever it was before the scan button was tapped.
+    } finally {
+      setIsScanning(false)
+    }
+  }
+
+  function handleCancelScan() {
+    // Confirmed on-device: cancel() does stop the native camera session, but the scan() call
+    // handleScanBarcode is still awaiting never actually settles in response (neither resolves
+    // nor rejects) - relying on its `finally` to clear isScanning left the overlay stuck forever
+    // showing a dead, cameraless transparent region. Clearing it directly here is what actually
+    // makes Cancel work; the `finally` block still runs too whenever/if that promise does
+    // eventually settle, which is harmless since setting the same false value twice is a no-op.
+    setIsScanning(false)
+    void cancelScan()
+  }
+
   function handleSelectProduct(product: SellableProduct) {
+    // wasNewLine is derived inside the updater (not from the `cart` closure) so it's correct
+    // against the true previous state even if two taps land in the same React batch before a
+    // re-render - a rapid double-tap on the same product must not have both calls think they're
+    // each a fresh add.
+    let wasNewLine = false
     setCart((prev) => {
       const existing = prev.find((l) => l.product.productId === product.productId)
+      wasNewLine = !existing
       if (existing) {
         return prev.map((l) => (l.product.productId === product.productId ? { ...l, quantity: l.quantity + 1 } : l))
       }
       return [...prev, { product, quantity: 1, discountAmount: 0 }]
     })
+    addTokenRef.current += 1
+    setLastAdd({ productId: product.productId, productName: product.name, wasNewLine, token: addTokenRef.current })
   }
+
+  function handleUndoLastAdd() {
+    if (!lastAdd) return
+    setCart((prev) => undoAdd(prev, lastAdd.productId, lastAdd.wasNewLine))
+    setLastAdd(null)
+  }
+
+  // Auto-dismiss, cancelled/replaced whenever a new tap bumps the token - see lastAdd's own
+  // comment for why a token (not just the productId) is what a second tap needs to replace.
+  useEffect(() => {
+    if (!lastAdd) return
+    const token = lastAdd.token
+    const timer = setTimeout(() => {
+      setLastAdd((current) => (current?.token === token ? null : current))
+    }, ADDED_TOAST_DURATION_MS)
+    return () => clearTimeout(timer)
+  }, [lastAdd])
 
   function handleUpdateQuantity(productId: string, quantity: number) {
     if (quantity <= 0) {
@@ -138,11 +249,21 @@ export function PosPage() {
             <Input
               placeholder="Search products or scan a barcode…"
               aria-label="Search products or scan a barcode"
-              className="pl-9"
+              className={isAndroidEdition ? 'pl-9 pr-10' : 'pl-9'}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               autoFocus
             />
+            {isAndroidEdition && (
+              <button
+                type="button"
+                onClick={() => void handleScanBarcode()}
+                aria-label="Scan a barcode"
+                className="absolute right-0 top-0 flex h-full w-10 items-center justify-center text-slate-400 hover:text-primary-600 dark:hover:text-primary-400"
+              >
+                <ScanLine className="h-4 w-4" />
+              </button>
+            )}
           </div>
           <div className="flex flex-wrap gap-1.5">
             <button
@@ -237,6 +358,43 @@ export function PosPage() {
         onSuccess={handleSaleComplete}
       />
       <ReceiptModal sale={completedSale} onClose={() => setCompletedSale(null)} />
+      <AddedToast visible={lastAdd !== null} productName={lastAdd?.productName ?? ''} onUndo={handleUndoLastAdd} />
+
+      {isScanning &&
+        createPortal(
+          <div className="fixed inset-0 z-[9999] flex flex-col">
+            {/* Deliberately no background here at all - with #root hidden and body
+                transparent (see index.css), this is the one region with nothing opaque
+                left to paint, so the native camera preview behind the webview shows
+                through exactly here and nowhere else. */}
+            <div className="relative shrink-0 basis-2/5">
+              <div className="pointer-events-none absolute inset-6 rounded-2xl border-4 border-white/80" />
+              <p className="pointer-events-none absolute inset-x-0 bottom-4 text-center text-sm font-medium text-white [text-shadow:0_1px_3px_rgb(0_0_0_/_0.8)]">
+                Point the camera at a barcode
+              </p>
+              <button
+                type="button"
+                onClick={handleCancelScan}
+                aria-label="Cancel scanning"
+                className="absolute right-4 top-4 flex items-center gap-1.5 rounded-full bg-black/60 px-4 py-2 text-sm font-medium text-white"
+              >
+                <X className="h-4 w-4" />
+                Cancel
+              </button>
+            </div>
+            <div className="flex-1 overflow-y-auto bg-white p-4 dark:bg-slate-900">
+              <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-slate-400">
+                {cartItemCount > 0 ? `${cartItemCount} item${cartItemCount === 1 ? '' : 's'} in cart` : 'In stock'}
+              </p>
+              <ProductGrid
+                products={products ?? []}
+                onSelect={handleSelectProduct}
+                hasActiveFilter={Boolean(search || categoryId)}
+              />
+            </div>
+          </div>,
+          document.body,
+        )}
     </div>
   )
 }
